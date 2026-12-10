@@ -1,0 +1,42 @@
+Le test sur table permet de tester les modules suivants :
+- la carte passerelle
+- la timonerie mobile filaire
+- la timonerie mobile sans fil
+
+Pour cela, il faut utiliser un PC, une carte passerelle, la timonerie mobile filaire (optionnel), la timonerie sans fil (optionnel), un module Canable (usb to can), un routeur modem Teltonika RUT900 ou équivalent, et toutes les interconnexions nécessaires.
+
+Les outils de ce répertoire servent à simuler la présence des périphériques du bateau
+qui sont absents sur la table, soit:
+
+Pour le bus CAN :************************
+-vérins gauche
+-vérins droit
+-BMS
+
+Il se connecte sur le bus CAN en utilisant l'interface CANable. Le brancher sur un port usb.
+
+Pour le lancer double cliquer sur LancerSimulateurEnvironnement.bat. 
+ceci ouvre une fenêtre de commande, lance python et le script CANable5.py.
+
+Note : si on veut afficher le trafic CAN en utilisant CANgaroo, le démarrer en premier, car CANgaroo est configuré pour utiliser le premier CANable chronologiquement connecté.
+Note2 : la dll libusb est nécessaire pour permettre l'accès du script au driver usb.
+
+Note3 : L'adressage des CANable se fait par leur position de connexion au bus USB. Ils doivent être connectes sur les prises usb 2 et 3 du hub connecté en USB-C
+
+Pour le C3Cockpit :*************************
+connecter la carte passerelle par un cordon RJ45 sur la prise ethernet de l'ordinateur soit directement soit en passant par le modem Teltonika
+L'adaptateur ethernet de l'ordinateur doit être configuré avec adresse ip statique 192.168.17.50, pas de DHCP, pas de DNS, pas de passerelle.
+
+Lancer le simulateur en double cliquant sur LancerSimulateurC3Cockpit.bat qui ouvre une fenêtre de commande, lance python, et le script SimulateurC3Cockpit6.py.
+
+Pour la timonerie sans fil seule :***************************************
+Elle peut être testée avec seulement un PC dont le wifi est configuré avec l'adresse fixe 192.168.17.80, ou dont le port ethernet est configuré avec l'adresse fixe 192.168.17.80, et est relié au modem routeur RUT900 par câble.
+Dans ce cas, le simulateur émule la communication entre la timonerie et le reste du bateau, et seulement pour tester le trafic UDP et tester la connexion/déconnexion. Le comportement des autres parties du bateau n'est pas simulé.
+
+Lancer le simulateur en double cliquant sur LancerSimulateurHyboot.bat qui ouvre une fenêtre de commande et lance le script SimulateurHyboot.py.
+
+
+pour de l'aide sur python : https://docs.python.org/3.13/tutorial/appendix.html#executable-python-scripts
+
+================================================================================
+Version alternative  : utiliser candapter commandé en mode port comx, avec le script CANdapter5.py. Moins rapide, overrrun fréquent.
