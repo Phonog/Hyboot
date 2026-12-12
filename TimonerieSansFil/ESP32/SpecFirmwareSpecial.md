@@ -68,7 +68,7 @@ Ce document précise les exigences des deux logiciels :
 
 1. **Hors connexion**, la passerelle émet une trame d'état de 44 octets toutes les 1,5 s vers 192.168.17.255, depuis son port 8001.
 2. La timonerie, au démarrage, écoute ce sous-réseau sur le port 9002. À réception d'une trame **valide**, elle émet sa trame de commande de 22 octets vers 192.168.17.80, port 8001.
-3. La passerelle reçoit la commande, l'interprète, **passe à l'état connecté** et répond par une trame d'état vers l'adresse IP de la timonerie, qu'elle connaît désormais.
+3. La passerelle reçoit la commande, l'interprète, **passe à l'état connecté** et répond par une trame d'état vers l'adresse IP de la timonerie, qu'elle connaît désormais, port 9002.
    *Le port de destination de cette réponse n'est pas précisé par le cahier d'origine. `SimulateurHyboot.py` envoie au port 9002 de la timonerie, quel que soit le port source de la commande.*
 4. La timonerie reçoit la trame d'état et y répond ; le dialogue continue indéfiniment.
 5. Côté timonerie : si rien n'est reçu pendant **1 s**, elle réémet sa trame de commande, puis chaque seconde jusqu'à réception d'une trame d'état. Après **3 s** sans réponse, elle se déconnecte et passe en erreur.
