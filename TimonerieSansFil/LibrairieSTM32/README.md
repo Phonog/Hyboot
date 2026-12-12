@@ -1,0 +1,1 @@
+Ce répertoire contient les documents et fichiers sources relatifs à la librairie C++ pour STM32 permettant d'envoyer et de recevoir les structures Etat et Commande entre la carte Inkplate (STM32) et le module ESP32-C3
