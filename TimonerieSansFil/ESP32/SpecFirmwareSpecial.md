@@ -139,7 +139,7 @@ Le SPI est full duplex : à chaque échange, **64 octets** circulent dans chaque
 
 Longueur totale 64 octets, donc **donnée utile ≤ 61 octets**. Les trames de 44 et 22 octets y tiennent.
 
-**Paquet vide :** si LEN = 0, le paquet est vide. Cela permet de maintenir une cadence fixe, qu'il y ait ou non des données à transmettre. L'octet SPEC reste valide.
+**Paquet vide :** si LEN = 0, le paquet est vide. Cela permet de maintenir une cadence fixe si nécessaire, qu'il y ait ou non des données à transmettre. L'octet SPEC reste valide. Exemple : relecture du mot d'état/erreur ou requête pour avoir le RSSI.
 
 **Exception :** dans le sens ESP32 → STM32, si LEN = 1 et SPEC = `0x80`, la donnée est le **RSSI** et non un paquet UDP.
 
