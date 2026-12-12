@@ -24,8 +24,6 @@ Le sous-projet Timonerie sans fil utilise un module d'affichage e-ink **Inkplate
 - un **STM32H743ZIT6** qui commande l'affichage et offre les entrées-sorties vers le monde extérieur ;
 - un module **ESP32-C3** qui gère la communication Wi-Fi.
 
-> ⚠ **Q15** : la référence du STM32 diffère selon les documents (« STM32H473 » dans le cahier d'origine, « STM32F743 » dans l'Architecture Console Mobile). Elle est à vérifier sur la fiche du fabricant.
-
 Pendant le développement, la communication STM32 ↔ ESP32 s'est révélée peu fiable : elle bloque souvent de façon fatale, ce qui est incompatible avec une télécommande de bateau. Une longue analyse n'a pas permis de corriger le défaut. Cela a fait suspecter la spécification SPI-AT d'Espressif elle-même.
 
 **Décision :** abandonner SPI-AT (protocole universel) et le remplacer par un firmware ESP32 dédié à Hyboot, accompagné d'une librairie de communication spécifique côté STM32.
@@ -62,8 +60,6 @@ Ce document précise les exigences des deux logiciels :
 | Temporisation de relance de la timonerie | 1 s |
 | Temporisation de déconnexion (côté timonerie et côté passerelle) | 3 s |
 
-> ⚠ **Q15** : le cahier d'origine écrit « adresse multicast (192.168.17.255) ». Une adresse multicast est dans la plage 224.0.0.0 à 239.255.255.255. 192.168.17.255 est l'adresse de **diffusion** (broadcast) du sous-réseau, en supposant un masque /24 (c'est celui qu'utilise `SimulateurHyboot.py`).
-
 ### 3.2 Déroulement
 
 1. **Hors connexion**, la passerelle émet une trame d'état de 44 octets toutes les 1,5 s vers 192.168.17.255, depuis son port 8001.
@@ -74,7 +70,7 @@ Ce document précise les exigences des deux logiciels :
 6. Côté passerelle : sans commande reçue pendant **1,5 s**, elle répète la trame d'état vers la timonerie. Si **3 s** après la dernière trame reçue elle n'a toujours rien reçu, elle repasse en mode déconnecté et émet à nouveau vers l'adresse de diffusion toutes les 1,5 s.
 7. Le routeur modem auquel la timonerie sans fil est connecté émet en permanence, toutes les 0.5 s, une trame UDP de 16 octets vers l'adresse de diffusion, port 9003. De ce fait l'ESP32 ne reçoit pas ce trafic et la timonerie n'en est pas affectée sauf pour des considérations d'encombrement temporel.
 
-> ⚠ **Q9** : `SimulateurHyboot.py` simule aussi un second flux UDP de « surveillance » (12 octets, port 9003, toutes les 0,5 s, vers l'adresse de diffusion). Le cahier d'origine ne le mentionne pas. Il faut dire si l'ESP32 doit le relayer.
+Note : indépendamment du trafic décrit ici, la passerelle (et le logiciel de simulation) émet périodiquement des trames UDP de 16 octets vers l'adresse de diffusion, port 9003. Ce trafic ne concerne pas la timonerie sans fil, ne doit pas avoir d'impact sauf pour des questions temporelles.
 
 ---
 
@@ -111,6 +107,8 @@ Le cahier d'origine demande une recopie brute des trames UDP et des échanges ca
 - À la fin de la transmission, le tampon SPI contient la trame de commande. L'ESP32 la dépouille immédiatement, l'émet en UDP vers l'adresse de la passerelle, remet le flag à `false` ; PA15 repasse à haut.
 - Si **plusieurs trames UDP** arrivent avant qu'une séquence de lecture SPI ait eu lieu, **la plus récente écrase les plus anciennes**. Un **double tampon commutable** et des **sections critiques** sont nécessaires à cet endroit.
 
+Note : une condition d'erreur survenue met également à true le **flag de donnée disponible**, même si aucune trame UDP n'a été reçue.
+
 ### 5.3 Séquence d'un échange
 
 1. L'ESP32 reçoit une trame UDP, prépare le tampon SPI et abaisse IO3.
@@ -119,7 +117,12 @@ Le cahier d'origine demande une recopie brute des trames UDP et des échanges ca
 4. À la fin du transfert, le STM32 copie la trame d'état reçue dans l'union de 44 octets.
 5. L'ESP32 émet la commande en UDP, puis relève IO3.
 
-> ⚠ **Q1** : cette séquence est événementielle (le STM32 déclenche l'échange quand PA15 passe à bas). Les exigences E6 et E10 décrivent au contraire une **cadence fixe** pilotée par le STM32, avec des paquets vides quand il n'y a rien à dire. Les deux descriptions doivent être réconciliées. Cas à couvrir : une commande de paramétrage, ou une relance de commande après 1 s sans réponse, doit pouvoir partir sans attendre PA15.
+Ce mode de fonctionnement est celui de la routine normale. Les cas particuliers sont 
+1. L'émission des paramètres vers le ESP32 à l'initialisation.
+2. L'occurrence d'une erreur.
+3. La requête pérodique du RSSI.
+
+Dans ces cas, l'émission d'une trame SPI par le STM32 n'est pas en réponse à la transition de PA15, mais de sa propre initiative.
 
 > ⚠ **Q5** : l'interface SPI physique n'est pas définie (mode CPOL/CPHA, fréquence, ordre des bits, polarité du Enable, broches). Voir §10.
 
@@ -160,29 +163,33 @@ Vecteurs de test (voir l'annexe).
 
 ### 7.1 Du STM32 vers l'ESP32
 
-| SPEC | Signification |
-|---|---|
-| `0x00` | Paquet vide, cadencement |
-| `0x01` | Paramètre SSID |
-| `0x02` | Paramètre mot de passe, limité à 61 caractères |
-| `0x03` | Paramètre IP / ports, **à définir** (Q4) |
-| `0x10` | Trame de données UDP à émettre |
-| `0x20` | Ordre de connexion |
-| `0x21` | Ordre de déconnexion |
-| `0x30` | Acquittement de la dernière erreur : cette erreur disparaît du paquet retourné par l'ESP32 |
-| `0x80` | Demande de lecture du RSSI |
-| `0xA5` | Ordre de réinitialisation |
+| SPEC | Signification | Donnée associée |
+|---|---|---|
+| `0x00` | Paquet vide, cadencement | |
+| `0x01` | Paramètre SSID | Chaine de longueur max 61, longueur spécifiée dans LEN |
+| `0x02` | Paramètre mot de passe | Chaine de longueur max 61, longueur spécifiée dans LEN |
+| `0x03` | Paramètre IP destination des trames émises | 4 octets, LEN = 4 |
+| `0x04` | Paramètre Port local | nombre 16 bits LSB en premier, LEN = 2 |
+| `0x05` | Paramètre Port distant | nombre 16 bits LSB en premier, LEN = 2 |
+| `0x06` | Durée timeout de réception en ms | nombre 16 bits LSB en premier, LEN = 2 |
+| `0x10` | Trame de données UDP à émettre | 0 à 61 octets, LEN correspondant |
+| `0x20` | Ordre de connexion | LEN = 0 |
+| `0x21` | Ordre de déconnexion | LEN = 0 |
+| `0x30` | Acquittement de la dernière erreur : cette erreur disparaît du paquet retourné par l'ESP32 | LEN = 0 |
+| `0x80` | Demande de lecture du RSSI | LEN = 0 |
+| `0xA5` | Ordre de réinitialisation | LEN = 0 |
 
 D'autres commandes pourront être ajoutées si le besoin apparaît.
 
 ### 7.2 De l'ESP32 vers le STM32
 
-Tout paquet de longueur non nulle contient des données reçues par UDP, sauf si SPEC = `0x80` (LEN = 1, la donnée est le RSSI).
+Tout paquet de longueur non nulle contient des données reçues par UDP, sauf si SPEC = `0x80` (LEN = 1, la donnée est le RSSI, octet signé, gamme -100..0).
 
-*Interprétation : les codes ci-dessous sont portés par l'octet SPEC (Q2).*
+Cet octet contient simultanément l'état et la première erreur détectée. Pour cela, l'état est placé dans le quartet inférieur, et l'erreur dans le quartet supérieur.
+L'octet SPEC est la somme des valeurs ci-après :
 
 **États :**
-
+Mutuellement exclusifs
 | Code | Signification |
 |---|---|
 | 0 | Déconnecté |
@@ -191,22 +198,22 @@ Tout paquet de longueur non nulle contient des données reçues par UDP, sauf si
 | 3 | Déconnexion en cours |
 
 **Erreurs.** Elles sont **persistantes** : elles doivent être acquittées (`0x30`) pour disparaître. La longueur est alors zéro ; aucune donnée n'accompagne le code d'erreur.
+Les erreurs sont mutuellement exclusives, et sont prioritaires sur la réponse à la commande 0x80 (requête du RSSI).
 
 | Code | Signification |
 |---|---|
-| 4 | Erreur inconnue, ou redémarrage intempestif |
-| 5 | Timeout de connexion |
-| 6 | Timeout de déconnexion |
-| 7 | Échec d'émission, par exemple si non connecté |
-| 8 | Aucune trame UDP reçue depuis X secondes (par exemple 2 s) |
+| 0x10 | Erreur inconnue, ou redémarrage intempestif |
+| 0x20 | Timeout de connexion |
+| 0x30 | Timeout de déconnexion |
+| 0x40 | Échec d'émission, par exemple si non connecté |
+| 0x50 | Aucune trame UDP reçue depuis X secondes ; X défini par le paramètre 0x06 |
 | … | Autres erreurs à définir |
 
-**Réponse RSSI :** `0x80`. L'octet suivant contient le RSSI, LEN = 1, pas d'autre donnée. Pour obtenir le RSSI dynamiquement, l'application STM32 insère périodiquement des commandes `0x80`.
+Note : "connexion" signifie ici connecté en wifi au point d'accès. La connexion logique avec la passerelle est traitée au niveau applicatif ; l'état correspondant est contenu dans la trame d'état.
 
-> ⚠ **Q2** : l'état et l'erreur partagent le même octet. Tant qu'une erreur n'est pas acquittée, l'état de connexion n'est plus visible, et aucune donnée UDP ne peut être transmise (LEN = 0). Même remarque pour la réponse RSSI, qui masque l'état pendant un échange.
-> ⚠ **Q8** : la priorité entre erreur, réponse RSSI et trame UDP n'est pas définie lorsque plusieurs sont disponibles pour le même échange.
-> ⚠ **Q3** : « connecté » désigne-t-il l'association Wi-Fi avec adresse IP, ou le dialogue applicatif avec la passerelle ?
-> ⚠ **Q10** : l'erreur 8 avec X = 2 s est plus courte que la temporisation applicative (3 s) et proche de la période de la passerelle (1,5 s). Une seule trame UDP perdue la déclencherait.
+**Réponse RSSI :** `0x80`. L'octet suivant contient le RSSI, LEN = 1, pas d'autre donnée. Pour obtenir le RSSI dynamiquement, l'application STM32 insère périodiquement des commandes `0x80`. Le code 0x80 n'est pas persistant.
+
+Note : une erreur est prioritaire sur une trame UDP reçue. Une erreur survenue ET une trame UDP reçue pouvant être simultanées (à l'intérieur de la granularité temporelle du logiciel), si l'application (STM32) reçoit une des trames SPI qui ne contiennent pas de trame UDP (erreur, lecture RSSI), elle devra émettre une seconde trame SPI, vide, avec acquittement si erreur, pour récupérer l'éventuelle trame UDP reçue.
 
 ---
 
@@ -223,16 +230,16 @@ Tout paquet de longueur non nulle contient des données reçues par UDP, sauf si
 | E7 | Si plusieurs trames UDP sont reçues entre deux émissions UDP, la dernière écrase les précédentes. |
 | E8 | La transmission envoie 64 octets dans chaque sens simultanément. |
 | E9 | Chaque tableau comporte deux octets supplémentaires au début (LEN, SPEC) et un octet CRC8 juste après la donnée utile ; le reste est complété par des zéros. Donnée utile ≤ 61 octets. Ordre : LEN, SPEC, donnée, CRC, zéros. |
-| E10 | LEN = 0 : paquet vide, pour maintenir la cadence ; l'octet SPEC reste valide. Exception : LEN = 1 et SPEC = `0x80` côté ESP32 → STM32 : la donnée est le RSSI. |
+| E10 | LEN = 0 : paquet vide, pour envoyer des commandes ou en réception si aucune trame UDP n'a été reçue ; l'octet SPEC reste valide. Exception : LEN = 1 et SPEC = `0x80` côté ESP32 → STM32 : la donnée est le RSSI. |
 | E11 | Les valeurs de SPEC sont celles du §7. |
 | E12 | Gestion du CRC8 selon le §6 : CRC-8, polynôme 0x07, initialisation 0x00 ; trame au CRC faux ignorée ; trame vide si aucune trame valide n'est disponible. |
-| E13 | En cas de plantage grave, la réinitialisation matérielle déjà implémentée dans l'Inkplate 6Motion reste disponible. |
+| E13 | En cas de plantage grave, la réinitialisation matérielle déjà implémentée dans l'Inkplate 6Motion reste disponible. La prise en compte de cette situation est faite au niveau applicatif et ne concerne pas le firmware |
+| E14 | La cadence de transmission UDP doit être supérieure ou égale à 4 aller-retours par seconde, en supposant un temps de traitement nul dans l'applicatif. |
+| E15 | Le développement doit être fait dans l'environnement Arduino IDE2. Le téléchargement est fait par la liaison série, avec interface de type ESP32 Auto Downloader, modèle HW-979 |
+| E16 | La version initiale du firmware est 1. Les évolutions successives incrémentent ce nombre de 1 unité à chaque fois. |
+| E17 | L'ESP32 sera protégé par un watchdog déclenchant après 5 secondes de fonctionnement anormal (le timeout de réception est un fonctionnement normal). |
 
-> ⚠ **Q7** : E13 ne dit ni qui décide de la réinitialisation, ni sur quel critère (par exemple N échanges consécutifs sans trame valide).
-
-> ⚠ **Q12** : exigences non fonctionnelles absentes : cadence nominale, latence maximale, délai maximal de détection de panne, watchdog, consommation, version du firmware, compteurs de diagnostic, procédure de téléchargement du firmware, critères de recette.
-
-> ⚠ **Q13** : la librairie STM32 n'a pas d'exigences propres (API, compatibilité avec le noyau coopératif Aceroutine, DMA et cohérence du cache sur un STM32H7). Elle est annoncée dans le titre mais seulement décrite en creux au §5.
+La librairie STM32 fait l'objet d'un document séparé.
 
 ---
 
@@ -246,19 +253,11 @@ Tout paquet de longueur non nulle contient des données reçues par UDP, sauf si
 
 | Id | Sujet | Gravité |
 |---|---|---|
-| Q1 | Déclenchement des échanges SPI : événementiel (PA15) ou cadencé par le STM32 | Bloquant |
-| Q2 | État et erreur partagent l'octet SPEC | Bloquant |
-| Q3 | Sens de « connecté » (Wi-Fi ou applicatif) | Bloquant |
-| Q4 | Contenu de la commande `0x03` (IP, ports) | Bloquant |
 | Q5 | Interface SPI physique non définie | Bloquant |
 | Q6 | Comportement au démarrage, persistance des paramètres, reconnexion | Important |
 | Q7 | Détection d'un ESP32 muet, règle de réinitialisation matérielle | Important |
-| Q8 | Priorité entre erreur, RSSI et trame UDP | Important |
-| Q9 | Filtrage par l'ESP32 (source, longueur), flux de surveillance de 12 octets | Important |
-| Q10 | Erreur 8 : seuil X et redondance avec la temporisation applicative | Important |
-| Q11 | Encodage et limites : SSID, mot de passe, RSSI signé | Mineur |
+| Q9 | Filtrage par l'ESP32 (source, longueur), flux de surveillance de 16 octets | Important |
 | Q12 | Exigences non fonctionnelles absentes | Important |
-| Q13 | Exigences de la librairie STM32 absentes | Important |
 | Q14 | Cause racine du défaut SPI-AT non établie | Important |
 | Q15 | Incohérences de forme et de référence | Mineur |
 
