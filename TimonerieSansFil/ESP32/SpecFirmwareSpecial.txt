@@ -1,0 +1,93 @@
+PROJET HYBOOT
+SOUS-PROJET TIMONERIE SANS FIL
+
+SPECIFICATION DU FIRMWARE SPECIAL DU MODULE ESP32-C3 DE LA CARTE INKPLATE ET DE LA LIBRAIRIE ASSOCIEE
+
+1) OBJECTIF
+Le sous projet Timonerie sans fil utilise un module d'affichage e-ink de type Inkplate 6Motion de la société Soldered. Ce module comporte un STM32H473 qui commande l'affichage et offre des entrées-sorties pour connecter le module au monde extérieur, et un module ESP32-C3 qui gère la communication wifi.
+Lors du développement il est apparu que la communication entre le STM32 et le ESP32 n'est pas fiable et bloque souvent de façon fatale, ce qui est incompatible avec une télécommande de bateau. Un long travail d'analyse des bugs n'a pas permis d'y remédier, ce qui a fait suspecter que le bug est au niveau de la spécification SPI-AT écrite par Espressif.
+Il a été décidé d'abandonner ce mode de transmission et de remplacer le firmware SPI-AT, qui est universel, par un firmware dédié au projet Hyboot. Côté STM32 une librairie de communication spécifique doit également être développée.
+Ce document détaille les exigences des deux logiciels, le firmware ESP32 et la librairie STM32.
+
+2) ENVIRONNEMENT D'UTILISATION
+La timonerie sans fil communique avec le reste du système du bateau par des trames UDP en wifi. Pour cela le bateau comporte un routeur modem Teltonika RUT901 qui fait le pont entre le réseau ethernet interne et le wifi.
+La timonerie sans fil dialogue avec la carte dite "passerelle" du système qui interagit avec tout le reste du bateau.
+Les données échangées sont uniquement des états. La carte passerelle a une machine d'état télécommandée par la timonerie qui n'est qu'un terminal.
+Le fait que seuls des états sont transmis fait que la perte d'une trame UDP n'a aucun impact logique, seulement temporel.
+
+3) PRINCIPE DE COMMUNICATION
+La passerelle, en mode non connecté, émet des trames d'état de 44 octets toutes les 1.5 secondes, à l'adresse multicast (192.168.17.255) depuis son port 8001.
+La timonerie, en démarrant, se met à l'écoute de ce sous-réseau sur le port 9002. Quand elle reçoit la trame, si elle est valide, elle émet sa trame de commande de 22 octets à l'adresse fixe de la passerelle (192.168.17.80, port 8001).
+La passerelle qui est à l'écoute, reçoit la trame de commande, l'interprète, passe à l'état connecté et émet une trame d'état en réponse, vers l'adresse ip de la timonerie qu'elle connaît maintenant.
+La timonerie reçoit la trame d'état et y répond, et ce dialogue continue indéfiniment.
+Si la timonerie n'a rien reçu pendant 1 seconde, elle réémet sa trame de commande, et continue toutes les secondes jusqu'à recevoir la trame d'état. Au bout de 3 secondes sans réponse, la timonerie se déconnecte et passe en erreur.
+La passerelle, si elle n'a pas reçu de trame de commande au bout de 1.5 seconde, répète la trame d'état vers la timonerie. Si au bout de  3 secondes après la dernière trame reçue elle n'a toujours rien reçu, elle passe en mode déconnecté, et émet des trames d'état vers l'adresse multicast toutes les 1.5 s.
+
+4) ARCHITECTURE APPLICATIVE
+Dans l'application STM32, les trame de données (état et commande) sont deux unions contenant une structure de données et un tableau d'octets, 44 octets pour l'état et 22 octets pour la donnée. L'application interagit avec ces deux structures.
+La librairie de communication transfère par SPI le tableau d'octets de commande et reçoit par SPI le tableau d'octets d'état. Les mécanismes de protection adéquats doivent être prévus pour éviter les incidents, la transmission étant non sychrone avec l'utilisation et la génération des données.
+Dans le firmware ESP32, chaque trame UDP reçue est recopiée brute dans le buffer de trame SPI, qui sera complété par la longueur et l'octet d'état, et le CRC sera calculé et placé dans l'octet suivant la fin de la donnée.
+A ce moment, l'ESP32 met à true le flag de donnée disponible qui est recopié dans la sortie IO3 : true=low.
+Le logiciel applicatif dans le STM32 scrute ce signal qui est connecté électriquement sur son entrée PA15. Quand elle passe à low, l'applicatif met à jour le buffer de la trame de commande et active le transfert SPI (effectué en DMA). 
+L'ESP32 détecte le cycle de transmission par le signal Enable. Quand la transmission est terminée, le buffer SPI contient la trame de commande, que l'ESP32 va immédiatement dépouiller et émettre en UDP à l'adresse de la passerelle, puis remettre à false le flag, et la sortie PA15 repasse à high.
+Le STM32, à la fin de la transmission SPI, trouve la dernière trame d'état reçue dans le tampon du SPI. La librairie la recopie dans le tableau de 44 octets de l'union pour exploitation ultérieure.
+Dans l'ESP32, si plus d'une trame UDP est reçue avant que l'application ait effectué une séquence de lecture par SPI, les trames les plus anciennes sont écrasées par la plus récente. Un double tampon commutable et des sections critiques sont nécessaires à cet endroit. 
+
+PA15 est configurée en entrée logique avec pullup.
+
+5) EXIGENCES
+
+1/ La communication se fait par spi pour conserver tout le hardware
+2/ Ce qui circule par spi est les deux tableaux, celui que la timonerie émet et celui que la timonerie reçoit
+3/ Le spi est full duplex. Quand le tableau sortant est émis, le tableau entrant est reçu simultanément.
+4/ Le firmware prend le tableau sortant et l'envoie par udp. 
+5/ Quand une trame udp est reçue, elle est recopiée dans le tableau entrant qui sera envoyé au STM32 lors du prochain échange spi
+6/ La cadence d'émission est celle des envois spi: un tableau envoyé vers le ESP32 déclenche l'émission udp
+7/ Si plusieurs trames udp sont reçues entre deux émissions udp, la dernière écrase les précédentes
+8/ La transmission envoie 64 octets dans chaque sens simultanément
+9/ Chaque tableau envoyé de ou vers le ESP32 comporte deux octets supplémentaires au début : la longueur des données utiles transmises dans le paquet et un octet de spécification ; et un octet supplémentaire à la fin juste après la donnée utile, qui est un CRC8 calculé sur tous les octets précédents. Le reste de la trame est complétée par des zéros. La longueur totale étant de 64 octets, la donnée utile ne peut dépasser 61 octets. Autrement dit, on a dans l'ordre:
+Longueur, SPEC, donnée, CRC, octets inutilisés (zéros).
+10/ Si la longueur est zéro, le paquet est vide. Ceci permet de maintenir la cadence fixe de transmission, qu'il y ait ou non des données à transmettre. Cependant l'octet SPEC reste valide. Exception : si la longueur d'un paquet de ESP32 vers STM32 est 1, et que SPEC=0x80, la donnée est le RSSI et non un paquet UDP reçu.
+11/ L'octet de spécification peut avoir les valeurs suivantes: 
+  A) du STM32 au ESP32
+	
+	0x00 = paquet vide, cadencement
+	0x01 = paramètre SSID
+	0x02 = paramètre mot de passe, limité à 61 caractères
+	0x03 = paramètre IP / ports, à définir
+	0x10 = trame de données UDP à émettre
+	0x20 = ordre de connexion
+	0x21 = ordre de déconnexion
+	0x30 = ordre d'acquittement de la dernière erreur. Cette erreur disparaît du paquet retourné par le ESP32
+	0x80 = demande de lecture RSSI
+	0xA5 = ordre de réinitialisation
+    on pourra ajouter d'autres commandes si le besoin appareît
+	
+  B) du ESP32 au STM32
+    Tous les paquets de longueur non nulle contiennent des données (reçues par UDP) sauf si l'octet SPEC vaut 0x80, où la longeur est 1 et la donnée est le RSSI.
+	Etats :
+    	0 = déconnecté
+	1 = connexion en cours
+	2 = connecté.
+    	3 = déconnexion en cours
+	
+	Les erreurs sont persistantes : elles doivent être acquittées pour disparaître. La longueur est alors zéro, aucune donnée n'accompagne le code d'erreur.
+	4=erreur inconnue/reboot intempestif
+	5 = timeout connexion
+	6 = timeout déconnexion
+    	7 = échec émission, par exemple si non connecté
+	8 = l'ESP32 n'a pas reçu de trame UDP depuis X secondes, par exemple 2 secondes
+	et plusieurs autres erreurs à définir	
+	
+	0x80 = réponse à la commande 0x80. L'octet suivant contient le RSSI, la longueur est 1, pas de données utiles dans ce paquet.
+	
+	Pour avoir le RSSI dynamiquement, il suffira que l'application (STM32) insère périodiquement des trames de commande 0x80 pour le recevoir
+	
+12/ Gestion du CRC8
+Le CRC8 est calculé sur tous les octets qui le précèdent dans le tampon, soit la longueur, la SPEC, les données utiles. Il utilise un CRC-8, poly 0x07, init 0x00.
+Toute trame reçue d'un côté ou de l'autre avec un CRC faux sera ignorée. Si un ordre de transmission arrive alors qu'une trame valide n'est pas disponible, une trame vide (longueur = 0) sera émise, en respectant la structure prévue mais sans données.
+
+13/ En cas de plantage grave, il reste la réinitialisation hardware déjà implémentée dans la inkplate 6Motion
+
+3) REGLES DE CODAGE
+à préciser.
