@@ -16,7 +16,7 @@ Les données échangées sont uniquement des états. La carte passerelle a une m
 Le fait que seuls des états sont transmis fait que la perte d'une trame UDP n'a aucun impact logique, seulement temporel.
 
 3) PRINCIPE DE COMMUNICATION
-La passerelle, en mode non connecté, émet des trames d'état de 44 octets toutes les 1.5 secondes, à l'adresse multicast (192.168.17.255) depuis son port 8001.
+La passerelle, en mode non connecté, émet des trames d'état de 44 octets toutes les 1.5 secondes, à l'adresse de diffusion (192.168.17.255) depuis son port 8001.
 La timonerie, en démarrant, se met à l'écoute de ce sous-réseau sur le port 9002. Quand elle reçoit la trame, si elle est valide, elle émet sa trame de commande de 22 octets à l'adresse fixe de la passerelle (192.168.17.80, port 8001).
 La passerelle qui est à l'écoute, reçoit la trame de commande, l'interprète, passe à l'état connecté et émet une trame d'état en réponse, vers l'adresse ip de la timonerie qu'elle connaît maintenant.
 La timonerie reçoit la trame d'état et y répond, et ce dialogue continue indéfiniment.
