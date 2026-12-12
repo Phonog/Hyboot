@@ -17,7 +17,7 @@ Scripts Python qui émulent sur un PC les éléments du bateau absents de la tab
 - Le PC prend l'adresse **192.168.17.80** (masque /24) ; le script la configure sous Windows.
 - Écoute les commandes de **22 octets** sur le port 8001 ; répond par des trames d'**état de 44 octets** vers le port 9002 de la timonerie.
 - Hors connexion : trame de repos vers 192.168.17.255:9002 toutes les 1,5 s. Déconnexion après 3 s sans commande.
-- Émet aussi un flux de « surveillance » de 12 octets vers 192.168.17.255:9003 toutes les 0,5 s (non décrit dans le cahier des charges ESP32).
+- Émet aussi un flux de « surveillance » de 16 octets vers 192.168.17.255:9003 toutes les 0,5 s (non décrit dans le cahier des charges ESP32 car non pertinent ici, mais coexiste dans l'espace de transmission).
 - Ne simule que le trafic UDP et la connexion/déconnexion, pas le comportement des autres parties du bateau.
 
 ## Pièges connus
