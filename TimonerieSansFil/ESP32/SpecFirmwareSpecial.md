@@ -21,7 +21,7 @@ Projet Hyboot, sous-projet Timonerie sans fil
 
 Le sous-projet Timonerie sans fil utilise un module d'affichage e-ink **Inkplate 6Motion** (société Soldered). Il comporte :
 
-- un **STM32** qui commande l'affichage et offre les entrées-sorties vers le monde extérieur ;
+- un **STM32H743ZIT6** qui commande l'affichage et offre les entrées-sorties vers le monde extérieur ;
 - un module **ESP32-C3** qui gère la communication Wi-Fi.
 
 > ⚠ **Q15** : la référence du STM32 diffère selon les documents (« STM32H473 » dans le cahier d'origine, « STM32F743 » dans l'Architecture Console Mobile). Elle est à vérifier sur la fiche du fabricant.
