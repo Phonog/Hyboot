@@ -211,7 +211,7 @@ Les erreurs sont mutuellement exclusives, et sont prioritaires sur la réponse �
 
 Note : "connexion" signifie ici connecté en wifi au point d'accès. La connexion logique avec la passerelle est traitée au niveau applicatif ; l'état correspondant est contenu dans la trame d'état.
 
-**Réponse RSSI :** `0x80`. L'octet suivant contient le RSSI, LEN = 1, pas d'autre donnée. Pour obtenir le RSSI dynamiquement, l'application STM32 insère périodiquement des commandes `0x80`. Le code 0x80 n'est pas persistant.
+**Réponse RSSI :** `0x80`. L'octet suivant contient le RSSI un octet signé, valeur en dBm, LEN = 1, pas d'autre donnée. Pour obtenir le RSSI dynamiquement, l'application STM32 insère périodiquement des commandes `0x80`. Le code 0x80 n'est pas persistant.
 
 Note : une erreur est prioritaire sur une trame UDP reçue. Une erreur survenue ET une trame UDP reçue pouvant être simultanées (à l'intérieur de la granularité temporelle du logiciel), si l'application (STM32) reçoit une des trames SPI qui ne contiennent pas de trame UDP (erreur, lecture RSSI), elle devra émettre une seconde trame SPI, vide, avec acquittement si erreur, pour récupérer l'éventuelle trame UDP reçue.
 
