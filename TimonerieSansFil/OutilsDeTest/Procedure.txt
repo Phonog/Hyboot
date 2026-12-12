@@ -15,7 +15,7 @@ Pour le bus CAN :************************
 
 Il se connecte sur le bus CAN en utilisant l'interface CANable. Le brancher sur un port usb.
 
-Pour le lancer double cliquer sur LancerSimulateurEnvironnement.bat. 
+Pour le lancer double cliquer sur LancerSimulateurEnvironnementCAN.bat. 
 ceci ouvre une fenêtre de commande, lance python et le script CANable5.py.
 
 Note : si on veut afficher le trafic CAN en utilisant CANgaroo, le démarrer en premier, car CANgaroo est configuré pour utiliser le premier CANable chronologiquement connecté.
@@ -38,5 +38,3 @@ Lancer le simulateur en double cliquant sur LancerSimulateurHyboot.bat qui ouvre
 
 pour de l'aide sur python : https://docs.python.org/3.13/tutorial/appendix.html#executable-python-scripts
 
-================================================================================
-Version alternative  : utiliser candapter commandé en mode port comx, avec le script CANdapter5.py. Moins rapide, overrrun fréquent.
