@@ -4,7 +4,7 @@ SOUS-PROJET TIMONERIE SANS FIL
 SPECIFICATION DU FIRMWARE SPECIAL DU MODULE ESP32-C3 DE LA CARTE INKPLATE ET DE LA LIBRAIRIE ASSOCIEE
 
 1) OBJECTIF
-Le sous projet Timonerie sans fil utilise un module d'affichage e-ink de type Inkplate 6Motion de la société Soldered. Ce module comporte un STM32H473 qui commande l'affichage et offre des entrées-sorties pour connecter le module au monde extérieur, et un module ESP32-C3 qui gère la communication wifi.
+Le sous projet Timonerie sans fil utilise un module d'affichage e-ink de type Inkplate 6Motion de la société Soldered. Ce module comporte un STM32H743ZIT6 qui commande l'affichage et offre des entrées-sorties pour connecter le module au monde extérieur, et un module ESP32-C3 qui gère la communication wifi.
 Lors du développement il est apparu que la communication entre le STM32 et le ESP32 n'est pas fiable et bloque souvent de façon fatale, ce qui est incompatible avec une télécommande de bateau. Un long travail d'analyse des bugs n'a pas permis d'y remédier, ce qui a fait suspecter que le bug est au niveau de la spécification SPI-AT écrite par Espressif.
 Il a été décidé d'abandonner ce mode de transmission et de remplacer le firmware SPI-AT, qui est universel, par un firmware dédié au projet Hyboot. Côté STM32 une librairie de communication spécifique doit également être développée.
 Ce document détaille les exigences des deux logiciels, le firmware ESP32 et la librairie STM32.
