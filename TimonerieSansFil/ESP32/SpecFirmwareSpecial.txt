@@ -4,7 +4,7 @@ SOUS-PROJET TIMONERIE SANS FIL
 SPECIFICATION DU FIRMWARE SPECIAL DU MODULE ESP32-C3 DE LA CARTE INKPLATE ET DE LA LIBRAIRIE ASSOCIEE
 
 1) OBJECTIF
-Le sous projet Timonerie sans fil utilise un module d'affichage e-ink de type Inkplate 6Motion de la société Soldered. Ce module comporte un STM32H743ZIT6 qui commande l'affichage et offre des entrées-sorties pour connecter le module au monde extérieur, et un module ESP32-C3 qui gère la communication wifi.
+Le sous projet Timonerie sans fil utilise un module d'affichage e-ink de type Inkplate 6Motion de la société Soldered. Ce module comporte un STM32H473 qui commande l'affichage et offre des entrées-sorties pour connecter le module au monde extérieur, et un module ESP32-C3 qui gère la communication wifi.
 Lors du développement il est apparu que la communication entre le STM32 et le ESP32 n'est pas fiable et bloque souvent de façon fatale, ce qui est incompatible avec une télécommande de bateau. Un long travail d'analyse des bugs n'a pas permis d'y remédier, ce qui a fait suspecter que le bug est au niveau de la spécification SPI-AT écrite par Espressif.
 Il a été décidé d'abandonner ce mode de transmission et de remplacer le firmware SPI-AT, qui est universel, par un firmware dédié au projet Hyboot. Côté STM32 une librairie de communication spécifique doit également être développée.
 Ce document détaille les exigences des deux logiciels, le firmware ESP32 et la librairie STM32.
@@ -16,9 +16,9 @@ Les données échangées sont uniquement des états. La carte passerelle a une m
 Le fait que seuls des états sont transmis fait que la perte d'une trame UDP n'a aucun impact logique, seulement temporel.
 
 3) PRINCIPE DE COMMUNICATION
-La passerelle, en mode non connecté, émet des trames d'état de 44 octets toutes les 1.5 secondes, à l'adresse de diffusion (192.168.17.255) depuis son port 8001.
+La passerelle, en mode non connecté, émet des trames d'état de 44 octets toutes les 1.5 secondes, à l'adresse multicast (192.168.17.255) depuis son port 8001.
 La timonerie, en démarrant, se met à l'écoute de ce sous-réseau sur le port 9002. Quand elle reçoit la trame, si elle est valide, elle émet sa trame de commande de 22 octets à l'adresse fixe de la passerelle (192.168.17.80, port 8001).
-La passerelle qui est à l'écoute, reçoit la trame de commande, l'interprète, passe à l'état connecté et émet une trame d'état en réponse, vers l'adresse ip de la timonerie qu'elle connaît maintenant.
+La passerelle qui est à l'écoute, reçoit la trame de commande, l'interprète, passe à l'état connecté et émet une trame d'état en réponse, vers l'adresse ip de la timonerie qu'elle connaît maintenant et le port 9002.
 La timonerie reçoit la trame d'état et y répond, et ce dialogue continue indéfiniment.
 Si la timonerie n'a rien reçu pendant 1 seconde, elle réémet sa trame de commande, et continue toutes les secondes jusqu'à recevoir la trame d'état. Au bout de 3 secondes sans réponse, la timonerie se déconnecte et passe en erreur.
 La passerelle, si elle n'a pas reçu de trame de commande au bout de 1.5 seconde, répète la trame d'état vers la timonerie. Si au bout de  3 secondes après la dernière trame reçue elle n'a toujours rien reçu, elle passe en mode déconnecté, et émet des trames d'état vers l'adresse multicast toutes les 1.5 s.
