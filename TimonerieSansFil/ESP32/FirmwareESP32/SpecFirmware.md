@@ -166,13 +166,13 @@ Vecteurs de test (voir l'annexe).
 | SPEC | Signification | Donnée associée |
 |---|---|---|
 | `0x00` | Paquet vide, cadencement | |
-| `0x01` | Paramètre SSID | Chaine de longueur max 61, longueur spécifiée dans LEN |
-| `0x02` | Paramètre mot de passe | Chaine de longueur max 61, longueur spécifiée dans LEN |
-| `0x03` | Paramètre IP destination des trames émises | 4 octets, LEN = 4 |
-| `0x04` | Paramètre Port local | nombre 16 bits LSB en premier, LEN = 2 |
-| `0x05` | Paramètre Port distant | nombre 16 bits LSB en premier, LEN = 2 |
-| `0x06` | Durée timeout de réception en ms | nombre 16 bits LSB en premier, LEN = 2 |
-| `0x10` | Trame de données UDP à émettre | 0 à 61 octets, LEN correspondant |
+| `0x01` | Paramètre SSID | Chaine ASCII de longueur max 61, longueur spécifiée dans LEN |
+| `0x02` | Paramètre mot de passe | Chaine ASCII de longueur max 61, longueur spécifiée dans LEN |
+| `0x03` | Paramètre IP destination des trames émises | 4 octets non signés, LEN = 4 |
+| `0x04` | Paramètre Port local | nombre 16 bits non signé LSB en premier, LEN = 2 |
+| `0x05` | Paramètre Port distant | nombre 16 bits non signé LSB en premier, LEN = 2 |
+| `0x06` | Durée timeout de réception en ms | nombre 16 bits non signé LSB en premier, LEN = 2 |
+| `0x10` | Trame de données UDP à émettre | 0 à 61 octets non signés, LEN correspondant |
 | `0x20` | Ordre de connexion | LEN = 0 |
 | `0x21` | Ordre de déconnexion | LEN = 0 |
 | `0x30` | Acquittement de la dernière erreur : cette erreur disparaît du paquet retourné par l'ESP32 | LEN = 0 |
