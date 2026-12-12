@@ -1,0 +1,277 @@
+# Cahier des charges : firmware ESP32-C3 et librairie STM32
+
+Projet Hyboot, sous-projet Timonerie sans fil
+
+| | |
+|---|---|
+| Objet | Liaison SPI ↔ UDP entre le STM32 et l'ESP32-C3 de la carte Inkplate 6Motion |
+| Remplace | Le firmware SPI-AT fourni par Espressif |
+| Statut | **Version reformatée, en cours de révision.** Remise en forme de `SpecFirmwareSpecial.txt`, sans changement de décision de conception |
+| Source de vérité | Ce fichier, une fois validé |
+
+**Lecture des marques :**
+
+- `E1` à `E13` reprennent la numérotation des exigences de la version d'origine (§5, points 1/ à 13/).
+- **⚠ Qn** signale un point ambigu, incohérent ou manquant à trancher. Le détail et les propositions sont dans la revue (`Revue-Hyboot.md`). La liste est au §10.
+- Les passages marqués « interprétation » ne sont pas écrits tels quels dans la version d'origine : ils sont à confirmer.
+
+---
+
+## 1. Objectif
+
+Le sous-projet Timonerie sans fil utilise un module d'affichage e-ink **Inkplate 6Motion** (société Soldered). Il comporte :
+
+- un **STM32H743ZIT6** qui commande l'affichage et offre les entrées-sorties vers le monde extérieur ;
+- un module **ESP32-C3** qui gère la communication Wi-Fi.
+
+Pendant le développement, la communication STM32 ↔ ESP32 s'est révélée peu fiable : elle bloque souvent de façon fatale, ce qui est incompatible avec une télécommande de bateau. Une longue analyse n'a pas permis de corriger le défaut. Cela a fait suspecter la spécification SPI-AT d'Espressif elle-même.
+
+**Décision :** abandonner SPI-AT (protocole universel) et le remplacer par un firmware ESP32 dédié à Hyboot, accompagné d'une librairie de communication spécifique côté STM32.
+
+Ce document précise les exigences des deux logiciels :
+
+1. le **firmware ESP32** ;
+2. la **librairie STM32**.
+
+---
+
+## 2. Environnement d'utilisation
+
+- La timonerie sans fil communique avec le reste du bateau par **trames UDP en Wi-Fi**.
+- Le bateau comporte un **routeur-modem Teltonika RUT901** (les procédures de test parlent d'un RUT900 « ou équivalent », voir Q15) qui relie le réseau Ethernet interne et le Wi-Fi.
+- La timonerie dialogue avec la **carte passerelle**, qui interagit avec tout le reste du bateau.
+- Les données échangées sont **uniquement des états**. La machine d'état de la passerelle est télécommandée par la timonerie, qui n'est qu'un terminal.
+- Conséquence : la perte d'une trame UDP n'a **aucun impact logique**, seulement temporel.
+
+---
+
+## 3. Protocole UDP avec la passerelle
+
+### 3.1 Paramètres
+
+| Élément | Valeur |
+|---|---|
+| Trame d'état (passerelle → timonerie) | 44 octets |
+| Trame de commande (timonerie → passerelle) | 22 octets |
+| Adresse de la passerelle | 192.168.17.80, port 8001 |
+| Adresse d'émission hors connexion | 192.168.17.255 (adresse de diffusion du sous-réseau, depuis le port 8001) |
+| Port d'écoute de la timonerie | 9002 |
+| Période d'émission de la passerelle (hors connexion, ou sans commande reçue) | 1,5 s |
+| Temporisation de relance de la timonerie | 1 s |
+| Temporisation de déconnexion (côté timonerie et côté passerelle) | 3 s |
+
+### 3.2 Déroulement
+
+1. **Hors connexion**, la passerelle émet une trame d'état de 44 octets toutes les 1,5 s vers 192.168.17.255, depuis son port 8001.
+2. La timonerie, au démarrage, écoute ce sous-réseau sur le port 9002. À réception d'une trame **valide**, elle émet sa trame de commande de 22 octets vers 192.168.17.80, port 8001.
+3. La passerelle reçoit la commande, l'interprète, **passe à l'état connecté** et répond par une trame d'état vers l'adresse IP de la timonerie, qu'elle connaît désormais, port 9002.
+4. La timonerie reçoit la trame d'état et y répond ; le dialogue continue indéfiniment.
+5. Côté timonerie : si rien n'est reçu pendant **1 s**, elle réémet sa trame de commande, puis chaque seconde jusqu'à réception d'une trame d'état. Après **3 s** sans réponse, elle se déconnecte et passe en erreur.
+6. Côté passerelle : sans commande reçue pendant **1,5 s**, elle répète la trame d'état vers la timonerie. Si **3 s** après la dernière trame reçue elle n'a toujours rien reçu, elle repasse en mode déconnecté et émet à nouveau vers l'adresse de diffusion toutes les 1,5 s.
+7. Le routeur modem auquel la timonerie sans fil est connecté émet en permanence, toutes les 0.5 s, une trame UDP de 16 octets vers l'adresse de diffusion, port 9003. De ce fait l'ESP32 ne reçoit pas ce trafic et la timonerie n'en est pas affectée sauf pour des considérations d'encombrement temporel.
+
+Note : indépendamment du trafic décrit ici, la passerelle (et le logiciel de simulation) émet périodiquement des trames UDP de 16 octets vers l'adresse de diffusion, port 9003. Ce trafic ne concerne pas la timonerie sans fil, ne doit pas avoir d'impact sauf pour des questions temporelles.
+
+---
+
+## 4. Répartition des responsabilités (interprétation)
+
+Le cahier d'origine demande une recopie brute des trames UDP et des échanges cadencés par le STM32. On en déduit la répartition suivante, **à confirmer** :
+
+| Fonction | Côté |
+|---|---|
+| Machine d'état du protocole UDP (connexion, relances 1 s, déconnexion 3 s) | STM32 (application) |
+| Validité du contenu des trames de 44 et 22 octets | STM32 (application) |
+| Association Wi-Fi, obtention de l'adresse IP, sockets UDP | ESP32 |
+| Copie brute des datagrammes dans les trames SPI, et inversement | ESP32 |
+| Contrôle d'intégrité des trames SPI (CRC8) | Les deux côtés |
+| Protection des tampons contre les accès concurrents | Les deux côtés |
+
+---
+
+## 5. Architecture applicative
+
+### 5.1 Côté STM32
+
+- Les trames de données sont deux **unions** contenant une structure de données et un tableau d'octets : **44 octets** pour l'état, **22 octets** pour la commande. L'application manipule ces deux structures.
+- La librairie de communication **transfère par SPI** le tableau d'octets de commande et **reçoit par SPI** le tableau d'octets d'état.
+- Des mécanismes de protection adéquats sont nécessaires : la transmission UDP n'est pas synchrone avec la génération et l'utilisation des données par l'application.
+- Le transfert SPI se fait **en DMA**.
+- **PA15** est configurée en entrée logique avec pull-up. Elle reçoit le signal de donnée disponible de l'ESP32.
+
+### 5.2 Côté ESP32
+
+- Chaque trame UDP reçue est **recopiée brute** dans le tampon de trame SPI. Ce tampon est complété par la longueur et l'octet SPEC, et le CRC est calculé puis placé juste après la fin de la donnée.
+- L'ESP32 met alors à `true` le **flag de donnée disponible**, recopié sur la sortie **IO3** (`true` = niveau bas).
+- L'ESP32 détecte le cycle de transmission par le signal **Enable** (sélection de l'esclave SPI).
+- À la fin de la transmission, le tampon SPI contient la trame de commande. L'ESP32 la dépouille immédiatement, l'émet en UDP vers l'adresse de la passerelle, remet le flag à `false` ; PA15 repasse à haut.
+- Si **plusieurs trames UDP** arrivent avant qu'une séquence de lecture SPI ait eu lieu, **la plus récente écrase les plus anciennes**. Un **double tampon commutable** et des **sections critiques** sont nécessaires à cet endroit.
+
+Note : une condition d'erreur survenue met également à true le **flag de donnée disponible**, même si aucune trame UDP n'a été reçue.
+
+### 5.3 Séquence d'un échange
+
+1. L'ESP32 reçoit une trame UDP, prépare le tampon SPI et abaisse IO3.
+2. Le STM32 voit PA15 à bas, met à jour le tampon de commande et lance le transfert SPI (DMA).
+3. L'échange est full duplex : la commande part vers l'ESP32 pendant que l'état arrive.
+4. À la fin du transfert, le STM32 copie la trame d'état reçue dans l'union de 44 octets.
+5. L'ESP32 émet la commande en UDP, puis relève IO3.
+
+Ce mode de fonctionnement est celui de la routine normale. Les cas particuliers sont 
+1. L'émission des paramètres vers le ESP32 à l'initialisation.
+2. L'occurrence d'une erreur.
+3. La requête pérodique du RSSI.
+
+Dans ces cas, l'émission d'une trame SPI par le STM32 n'est pas en réponse à la transition de PA15, mais de sa propre initiative.
+
+> ⚠ **Q5** : l'interface SPI physique n'est pas définie (mode CPOL/CPHA, fréquence, ordre des bits, polarité du Enable, broches). Voir §10.
+
+---
+
+## 6. Format des trames SPI
+
+Le SPI est full duplex : à chaque échange, **64 octets** circulent dans chaque sens simultanément (E3, E8).
+
+| Octet | Contenu | Remarque |
+|---|---|---|
+| 0 | **LEN** : nombre d'octets de donnée utile | 0 à 61 |
+| 1 | **SPEC** : octet de spécification | Valeurs au §7 |
+| 2 à 1+LEN | **Donnée utile** | Absente si LEN = 0 |
+| 2+LEN | **CRC8** | Calculé sur les octets 0 à 1+LEN |
+| suivants jusqu'à 63 | Zéros | Remplissage |
+
+Longueur totale 64 octets, donc **donnée utile ≤ 61 octets**. Les trames de 44 et 22 octets y tiennent.
+
+**Paquet vide :** si LEN = 0, le paquet est vide. Cela permet de maintenir une cadence fixe si nécessaire, qu'il y ait ou non des données à transmettre. L'octet SPEC reste valide. Exemple : relecture du mot d'état/erreur ou requête pour avoir le RSSI.
+
+**Exception :** dans le sens ESP32 → STM32, si LEN = 1 et SPEC = `0x80`, la donnée est le **RSSI** et non un paquet UDP.
+
+### CRC8 (E12)
+
+- Algorithme **CRC-8, polynôme 0x07, valeur initiale 0x00**.
+- Calculé sur tous les octets qui le précèdent : LEN, SPEC, données utiles.
+- Toute trame reçue avec un CRC faux est **ignorée**, des deux côtés.
+- Si un ordre de transmission arrive alors qu'aucune trame valide n'est disponible, l'ESP32 émet une **trame vide** (LEN = 0) en respectant la structure, sans donnée.
+
+> ⚠ **Q7** : une trame de 64 octets entièrement à zéro est une trame **valide** (LEN = 0, SPEC = 0, CRC = 0x00). Un ESP32 muet ou en reset qui renvoie des zéros n'est donc pas détecté. Une proposition (compteur de séquence ou CRC initialisé à autre chose que 0) figure dans la revue.
+
+Vecteurs de test (voir l'annexe).
+
+---
+
+## 7. Octet SPEC
+
+### 7.1 Du STM32 vers l'ESP32
+
+| SPEC | Signification | Donnée associée |
+|---|---|---|
+| `0x00` | Paquet vide, cadencement | |
+| `0x01` | Paramètre SSID | Chaine de longueur max 61, longueur spécifiée dans LEN |
+| `0x02` | Paramètre mot de passe | Chaine de longueur max 61, longueur spécifiée dans LEN |
+| `0x03` | Paramètre IP destination des trames émises | 4 octets, LEN = 4 |
+| `0x04` | Paramètre Port local | nombre 16 bits LSB en premier, LEN = 2 |
+| `0x05` | Paramètre Port distant | nombre 16 bits LSB en premier, LEN = 2 |
+| `0x06` | Durée timeout de réception en ms | nombre 16 bits LSB en premier, LEN = 2 |
+| `0x10` | Trame de données UDP à émettre | 0 à 61 octets, LEN correspondant |
+| `0x20` | Ordre de connexion | LEN = 0 |
+| `0x21` | Ordre de déconnexion | LEN = 0 |
+| `0x30` | Acquittement de la dernière erreur : cette erreur disparaît du paquet retourné par l'ESP32 | LEN = 0 |
+| `0x80` | Demande de lecture du RSSI | LEN = 0 |
+| `0xA5` | Ordre de réinitialisation | LEN = 0 |
+
+D'autres commandes pourront être ajoutées si le besoin apparaît.
+
+### 7.2 De l'ESP32 vers le STM32
+
+Tout paquet de longueur non nulle contient des données reçues par UDP, sauf si SPEC = `0x80` (LEN = 1, la donnée est le RSSI, octet signé, gamme -100..0).
+
+Cet octet contient simultanément l'état et la première erreur détectée. Pour cela, l'état est placé dans le quartet inférieur, et l'erreur dans le quartet supérieur.
+L'octet SPEC est la somme des valeurs ci-après :
+
+**États :**
+Mutuellement exclusifs
+| Code | Signification |
+|---|---|
+| 0 | Déconnecté |
+| 1 | Connexion en cours |
+| 2 | Connecté |
+| 3 | Déconnexion en cours |
+
+**Erreurs.** Elles sont **persistantes** : elles doivent être acquittées (`0x30`) pour disparaître. La longueur est alors zéro ; aucune donnée n'accompagne le code d'erreur.
+Les erreurs sont mutuellement exclusives, et sont prioritaires sur la réponse à la commande 0x80 (requête du RSSI).
+
+| Code | Signification |
+|---|---|
+| 0x10 | Erreur inconnue, ou redémarrage intempestif |
+| 0x20 | Timeout de connexion |
+| 0x30 | Timeout de déconnexion |
+| 0x40 | Échec d'émission, par exemple si non connecté |
+| 0x50 | Aucune trame UDP reçue depuis X secondes ; X défini par le paramètre 0x06 |
+| … | Autres erreurs à définir |
+
+Note : "connexion" signifie ici connecté en wifi au point d'accès. La connexion logique avec la passerelle est traitée au niveau applicatif ; l'état correspondant est contenu dans la trame d'état.
+
+**Réponse RSSI :** `0x80`. L'octet suivant contient le RSSI, LEN = 1, pas d'autre donnée. Pour obtenir le RSSI dynamiquement, l'application STM32 insère périodiquement des commandes `0x80`. Le code 0x80 n'est pas persistant.
+
+Note : une erreur est prioritaire sur une trame UDP reçue. Une erreur survenue ET une trame UDP reçue pouvant être simultanées (à l'intérieur de la granularité temporelle du logiciel), si l'application (STM32) reçoit une des trames SPI qui ne contiennent pas de trame UDP (erreur, lecture RSSI), elle devra émettre une seconde trame SPI, vide, avec acquittement si erreur, pour récupérer l'éventuelle trame UDP reçue.
+
+---
+
+## 8. Exigences
+
+| N° | Exigence |
+|---|---|
+| E1 | La communication se fait par SPI, pour conserver tout le matériel existant. |
+| E2 | Ce qui circule par SPI est constitué des deux tableaux : celui que la timonerie émet et celui qu'elle reçoit. |
+| E3 | Le SPI est full duplex : quand le tableau sortant est émis, le tableau entrant est reçu simultanément. |
+| E4 | Le firmware prend le tableau sortant et l'envoie en UDP. |
+| E5 | Quand une trame UDP est reçue, elle est recopiée dans le tableau entrant, qui sera envoyé au STM32 lors du prochain échange SPI. |
+| E6 | La cadence d'émission est celle des envois SPI : un tableau envoyé vers l'ESP32 déclenche l'émission UDP. |
+| E7 | Si plusieurs trames UDP sont reçues entre deux émissions UDP, la dernière écrase les précédentes. |
+| E8 | La transmission envoie 64 octets dans chaque sens simultanément. |
+| E9 | Chaque tableau comporte deux octets supplémentaires au début (LEN, SPEC) et un octet CRC8 juste après la donnée utile ; le reste est complété par des zéros. Donnée utile ≤ 61 octets. Ordre : LEN, SPEC, donnée, CRC, zéros. |
+| E10 | LEN = 0 : paquet vide, pour envoyer des commandes ou en réception si aucune trame UDP n'a été reçue ; l'octet SPEC reste valide. Exception : LEN = 1 et SPEC = `0x80` côté ESP32 → STM32 : la donnée est le RSSI. |
+| E11 | Les valeurs de SPEC sont celles du §7. |
+| E12 | Gestion du CRC8 selon le §6 : CRC-8, polynôme 0x07, initialisation 0x00 ; trame au CRC faux ignorée ; trame vide si aucune trame valide n'est disponible. |
+| E13 | En cas de plantage grave, la réinitialisation matérielle déjà implémentée dans l'Inkplate 6Motion reste disponible. La prise en compte de cette situation est faite au niveau applicatif et ne concerne pas le firmware |
+| E14 | La cadence de transmission UDP doit être supérieure ou égale à 4 aller-retours par seconde, en supposant un temps de traitement nul dans l'applicatif. |
+| E15 | Le développement doit être fait dans l'environnement Arduino IDE2. Le téléchargement est fait par la liaison série, avec interface de type ESP32 Auto Downloader, modèle HW-979 |
+| E16 | La version initiale du firmware est 1. Les évolutions successives incrémentent ce nombre de 1 unité à chaque fois. |
+| E17 | L'ESP32 sera protégé par un watchdog déclenchant après 5 secondes de fonctionnement anormal (le timeout de réception est un fonctionnement normal). |
+
+La librairie STM32 fait l'objet d'un document séparé.
+
+---
+
+## 9. Règles de codage
+
+*À préciser* (reprise de la version d'origine). Sujets à couvrir : langage et cadre de développement côté ESP32 (ESP-IDF ou Arduino-ESP32) et versions, style de nommage, langue des commentaires, gestion de la mémoire, traitement des erreurs.
+
+---
+
+## 10. Points ouverts
+
+| Id | Sujet | Gravité |
+|---|---|---|
+| Q5 | Interface SPI physique non définie | Bloquant |
+| Q6 | Comportement au démarrage, persistance des paramètres, reconnexion | Important |
+| Q7 | Détection d'un ESP32 muet, règle de réinitialisation matérielle | Important |
+| Q9 | Filtrage par l'ESP32 (source, longueur), flux de surveillance de 16 octets | Important |
+| Q12 | Exigences non fonctionnelles absentes | Important |
+| Q14 | Cause racine du défaut SPI-AT non établie | Important |
+| Q15 | Incohérences de forme et de référence | Mineur |
+
+---
+
+## Annexe : vecteurs de test du CRC8
+
+CRC-8, polynôme 0x07, initialisation 0x00, sans inversion de bits, sans XOR final.
+
+| Entrée (octets, hexadécimal) | CRC |
+|---|---|
+| ASCII `123456789` (valeur de contrôle classique) | `0xF4` |
+| `00 00` (LEN = 0, SPEC = 0x00) | `0x00` |
+| `00 80` (demande de RSSI) | `0x89` |
+| `00 20` (ordre de connexion) | `0xE0` |
+| `01 80 C4` (réponse RSSI de −60 dBm, `0xC4` en entier signé 8 bits) | `0x8F` |
+| `16 10` suivi des octets `00` à `15` (LEN = 22, SPEC = 0x10, données `00 01 … 15`) | `0xB6` |
