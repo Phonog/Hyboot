@@ -72,7 +72,7 @@ Ce document précise les exigences des deux logiciels :
 4. La timonerie reçoit la trame d'état et y répond ; le dialogue continue indéfiniment.
 5. Côté timonerie : si rien n'est reçu pendant **1 s**, elle réémet sa trame de commande, puis chaque seconde jusqu'à réception d'une trame d'état. Après **3 s** sans réponse, elle se déconnecte et passe en erreur.
 6. Côté passerelle : sans commande reçue pendant **1,5 s**, elle répète la trame d'état vers la timonerie. Si **3 s** après la dernière trame reçue elle n'a toujours rien reçu, elle repasse en mode déconnecté et émet à nouveau vers l'adresse de diffusion toutes les 1,5 s.
-7. Le routeur modem auquel la timonerie sans fil est connecté émet en permanence, toutes les o.5 s, une trame UDP de 16 octets vers l'adresse de diffusion, port 9003. De ce fait la timonerie ne doit pas être affectée par ce trafic sauf pour des considérations d'encombrement.
+7. Le routeur modem auquel la timonerie sans fil est connecté émet en permanence, toutes les 0.5 s, une trame UDP de 16 octets vers l'adresse de diffusion, port 9003. De ce fait la timonerie ne doit pas être affectée par ce trafic sauf pour des considérations d'encombrement.
 
 > ⚠ **Q9** : `SimulateurHyboot.py` simule aussi un second flux UDP de « surveillance » (12 octets, port 9003, toutes les 0,5 s, vers l'adresse de diffusion). Le cahier d'origine ne le mentionne pas. Il faut dire si l'ESP32 doit le relayer.
 
