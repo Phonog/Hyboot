@@ -4,7 +4,7 @@ Le bateau Hyboot est un bateau habitable fluvial à propulsion hybride. La total
 - un groupe électrogène Fischer Panda type AGT26 de 26 kW 48V
 - une batterie LiFP de 48 V 628 Ah soit 30 kWh
 - deux moteurs immergés Fischer Panda de 10 kW chaque
-- un convertisseu-chargeur fournissant le 230 V 50 Hz pour usage domestique, et permettant la recharge de la batterie sur prise de quai.
+- un convertisseur-chargeur fournissant le 230 V 50 Hz pour usage domestique, et permettant la recharge de la batterie sur prise de quai.
 
 Les moteurs immergés sont orientables et commandés par un vérin électrique.
 La navigation est donc contrôlée par 4 paramètres : la vitesse de rotation (+ ou  -) de chaque moteur et l'orientation (+ ou -) de chaque moteur. Le pilotage s'effectue depuis un des 3 postes suivants:
