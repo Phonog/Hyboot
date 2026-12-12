@@ -99,7 +99,7 @@ Le cahier d'origine demande une recopie brute des trames UDP et des échanges ca
 
 - Les trames de données sont deux **unions** contenant une structure de données et un tableau d'octets : **44 octets** pour l'état, **22 octets** pour la commande. L'application manipule ces deux structures.
 - La librairie de communication **transfère par SPI** le tableau d'octets de commande et **reçoit par SPI** le tableau d'octets d'état.
-- Des mécanismes de protection adéquats sont nécessaires : la transmission n'est pas synchrone avec la génération et l'utilisation des données par l'application.
+- Des mécanismes de protection adéquats sont nécessaires : la transmission UDP n'est pas synchrone avec la génération et l'utilisation des données par l'application.
 - Le transfert SPI se fait **en DMA**.
 - **PA15** est configurée en entrée logique avec pull-up. Elle reçoit le signal de donnée disponible de l'ESP32.
 
