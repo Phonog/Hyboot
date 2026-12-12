@@ -34,13 +34,13 @@ Le firmware **SPI-AT** d'Espressif rendait la communication STM32 ↔ ESP32 non 
 
 - La spécification est **en révision** : elle contient des points ouverts (Q1 à Q15, §10). Les bloquants (Q1 à Q5) doivent être tranchés avant d'écrire du code.
 - `Firmware/` et `Librairie/` ne contiennent pas encore de sources.
-- Cadre de développement ESP32 (ESP-IDF ou Arduino-ESP32) et règles de codage : **non décidés**.
+- Cadre de développement ESP32 : Arduino-ESP32 ; règles de codage : **non décidés**.
 
 ## Règles pour Claude
 
 - Ne pas trancher seul un point ouvert : le rappeler et poser la question.
 - Ne jamais coder en dur SSID ni mot de passe Wi-Fi. Prévoir un fichier de secrets ignoré par Git (`secrets.h`) et un exemple versionné (`secrets.example.h`).
 - Tout changement de constante de protocole (tailles, ports, valeurs de SPEC, CRC) s'accompagne de la mise à jour de la spécification.
-- Pas d'allocation dynamique dans le chemin critique (réception UDP, échange SPI).
-- Côté STM32 : API non bloquante, compatible avec le noyau coopératif Aceroutine ; attention à la cohérence du cache pour les tampons DMA (STM32 de la famille H7).
+- Pas d'allocation dynamique nulle part, et notamment dans le chemin critique (réception UDP, échange SPI).
+- Côté STM32 : API non bloquante, compatible avec le noyau coopératif Aceroutine ; attention à la cohérence du cache pour les tampons DMA (STM32 de la famille H7). Piège : les COROUTINEs ne préservent pas les variables locales non STATIC à travers les COROUTINE_YIELD() et COROUTINE_DELAY().
 - Les tests sur table se font avec `../OutilsDeTest/SimulateurHyboot.py`, qui joue le rôle de la passerelle (PC en 192.168.17.80). L'échange SPI lui-même ne peut être testé qu'avec le matériel.
