@@ -4,10 +4,10 @@
 
 Le firmware **SPI-AT** d'Espressif rendait la communication STM32 ↔ ESP32 non fiable (blocages fatals). Il est remplacé par :
 
-1. un **firmware ESP32-C3** dédié (`Firmware/`) ;
-2. une **librairie C++ côté STM32** (`Librairie/`), qui interface l'application avec l'ESP32. Attention : elle s'exécute sur le **STM32**, pas sur l'ESP32.
+1. un **firmware ESP32-C3** dédié (`FirmwareESP32/`) ;
+2. une **librairie C++ côté STM32** (`LibrairieSTM32/`), qui interface l'application avec l'ESP32. Attention : elle s'exécute sur le **STM32**, pas sur l'ESP32.
 
-**Source de vérité : `SpecFirmwareSpecial.md`** (version d'origine : `SpecFirmwareSpecial.txt`). Ce fichier n'en est qu'un résumé.
+**Source de vérité : `SpecFirmware.md`** (version d'origine : `SpecFirmwareSpecial.txt`). Ce fichier n'en est qu'un résumé.
 
 ## Résumé du protocole
 
