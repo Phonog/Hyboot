@@ -92,32 +92,30 @@ Le cahier d'origine demande une recopie brute des trames UDP et des échanges ca
 - La librairie de communication **transfère par SPI** le tableau d'octets de commande et **reçoit par SPI** le tableau d'octets d'état.
 - Des mécanismes de protection adéquats sont nécessaires : la transmission UDP n'est pas synchrone avec la génération et l'utilisation des données par l'application.
 - Le transfert SPI se fait **en DMA**.
-- **PA15** est configurée en entrée logique avec pull-up. Elle reçoit le signal de donnée disponible de l'ESP32.
+- **PA15** est configurée en entrée logique avec pull-up. Elle reçoit le signal `RECU`  indiquant une donnée disponible ou une erreur détectée dans l'ESP32.
 
 ### 5.2 Côté ESP32
 
 - Chaque trame UDP reçue est **recopiée brute** dans le tampon de trame SPI. Ce tampon est complété par la longueur et l'octet SPEC, et le CRC est calculé puis placé juste après la fin de la donnée.
-- L'ESP32 met alors à `true` le **flag de donnée disponible**, recopié sur la sortie **IO3** (`true` = niveau bas).
+- L'ESP32 met alors à `true` le **signal de donnée disponible `RECU`**, recopié sur la sortie **IO3** (`true` = niveau bas).
 - L'ESP32 détecte le cycle de transmission par le signal **Enable** (sélection de l'esclave SPI).
-- À la fin de la transmission, le tampon SPI contient la trame de commande. L'ESP32 la dépouille immédiatement, l'émet en UDP vers l'adresse de la passerelle, remet le flag à `false` ; PA15 repasse à haut.
+- À la fin de la transmission, le tampon SPI contient la trame de commande. L'ESP32 la dépouille immédiatement, l'émet en UDP vers l'adresse de la passerelle, remet le sisgnal `RECU` à `false` ; PA15 repasse à haut.
 - Si **plusieurs trames UDP** arrivent avant qu'une séquence de lecture SPI ait eu lieu, **la plus récente écrase les plus anciennes**. Un **double tampon commutable** et des **sections critiques** sont nécessaires à cet endroit.
-
-Note : une condition d'erreur survenue met également à true le **flag de donnée disponible**, même si aucune trame UDP n'a été reçue.
 
 ### 5.3 Séquence d'un échange
 
-1. L'ESP32 reçoit une trame UDP, prépare le tampon SPI et abaisse IO3.
+1. L'ESP32 reçoit une trame UDP, prépare le tampon SPI et met à true le signal `RECU`, ce qui abaisse IO3.
 2. Le STM32 voit PA15 à bas, met à jour le tampon de commande et lance le transfert SPI (DMA).
 3. L'échange est full duplex : la commande part vers l'ESP32 pendant que l'état arrive.
 4. À la fin du transfert, le STM32 copie la trame d'état reçue dans l'union de 44 octets.
-5. L'ESP32 émet la commande en UDP, puis relève IO3.
+5. L'ESP32 émet la commande en UDP, puis met `RECU` à false, ce qui relève IO3.
 
 Ce mode de fonctionnement est celui de la routine normale. Les cas particuliers sont 
 1. L'émission des paramètres vers le ESP32 à l'initialisation.
 2. L'occurrence d'une erreur.
 3. La requête pérodique du RSSI.
 
-Dans ces cas, l'émission d'une trame SPI par le STM32 n'est pas en réponse à la transition de PA15, mais de sa propre initiative.
+Dans ces cas, l'émission d'une trame SPI par le STM32 n'est pas en réponse à la transition de PA15 (signal `RECU`), mais de sa propre initiative.
 
 > ⚠ **Q5** : l'interface SPI physique n'est pas définie (mode CPOL/CPHA, fréquence, ordre des bits, polarité du Enable, broches). Voir §10.
 
@@ -167,11 +165,11 @@ Vecteurs de test (voir l'annexe).
 | `0x04` | Paramètre Port local | nombre 16 bits non signé LSB en premier, LEN = 2 |
 | `0x05` | Paramètre Port distant | nombre 16 bits non signé LSB en premier, LEN = 2 |
 | `0x06` | Durée timeout de réception en ms | nombre 16 bits non signé LSB en premier, LEN = 2 |
-| `0x10` | Trame de données UDP à émettre | 0 à 61 octets non signés, LEN correspondant |
+| `0x10` | Trame de données UDP à émettre | tableau Commande, LEN = 22 |
 | `0x20` | Ordre de connexion | LEN = 0 |
 | `0x21` | Ordre de déconnexion | LEN = 0 |
-| `0x30` | Acquittement de la dernière erreur : cette erreur disparaît du paquet retourné par l'ESP32 | LEN = 0 |
-| `0x80` | Demande de lecture du RSSI | LEN = 0 |
+| `0x30` | Acquittement de la dernière erreur : cette erreur disparaît du paquet retourné par l'ESP32 | tableau Commande, LEN = 22 |
+| `0x80` | Demande de lecture du RSSI | tableau Commande, LEN = 22 |
 | `0xA5` | Ordre de réinitialisation | LEN = 0 |
 
 D'autres commandes pourront être ajoutées si le besoin apparaît.
@@ -208,7 +206,27 @@ Note : "connexion" signifie ici connecté en wifi au point d'accès. La connexio
 
 **Réponse RSSI :** `0x80`. L'octet suivant contient le RSSI un octet signé, valeur en dBm, LEN = 1, pas d'autre donnée. Pour obtenir le RSSI dynamiquement, l'application STM32 insère périodiquement des commandes `0x80`. Le code 0x80 n'est pas persistant.
 
-Note : une erreur est prioritaire sur une trame UDP reçue. Une erreur survenue ET une trame UDP reçue pouvant être simultanées (à l'intérieur de la granularité temporelle du logiciel), si l'application (STM32) reçoit une des trames SPI qui ne contiennent pas de trame UDP (erreur, lecture RSSI), elle devra émettre une seconde trame SPI, vide, avec acquittement si erreur, pour récupérer l'éventuelle trame UDP reçue.
+Note : une erreur est prioritaire sur une trame UDP reçue. Une erreur survenue ET une trame UDP reçue pouvant être simultanées (à l'intérieur de la granularité temporelle du logiciel), si l'application (STM32) reçoit une des trames SPI qui ne contiennent pas de trame UDP (erreur, lecture RSSI), elle devra acquitter d'abord l'erreur ou le retour de la valeur du RSSI.
+
+La séquence complète de réception et d'acquittement d'une erreur, déclenchée par le signal RECU, est :
+- L'ESP32 signale par le signal RECU qu'un évènement est à prendre en compte.
+- L'application envoie une trame de données, contenant le tableau Commande, avec SPEC = 0x10 et LEN = 22.
+- L'ESP32 retourne une trame dont l'octet SPEC contient l'erreur, et aucune donnée.
+- L'application voit l'erreur présente et envoie une trame d'acquittement (octet SPEC = 0x30), avec le tableau Commande, LEN = 22.
+- L'ESP32 retourne la trame dont l'octet SPEC contient l'erreur une seconde fois.
+- L'application voit l'erreur présente et envoie à nouveau une trame d'acquittement (octet SPEC = 0x30), avec le tableau Commande, LEN = 22.
+- L'ESP32 retourne une trame sans erreur, et avec une donnée reçue si disponible.
+- Suite du fonctionnement normal.
+
+La séquence complète de requête du RSSI, déclenchée sur l'initiative de l'application, est :
+- L'application envoie une trame sans donnée et avec l'octet SPEC = 0x80.
+- L'ESP32 retourne une trame de données si disponible, sinon une trame vide.
+- L'application envoie à nouveau une trame sans donnée et avec l'octet SPEC = 0x80.
+- L'ESP32 retourne une trame avec une donnée de longueur 1 et l'octet SPEC = 0x80
+- L'application récupère la donnée.
+- Suite du fonctionnement normal.
+
+Note : l'application dispose en permanence de la valeur à jour du tableau Commande. Cette valeur est émise le plus souvent possible, pour éviter les délais d'acheminement, car le temps de réaction est critique s'agissant de la commande, alors que des retards dans l'état sont tolérables.
 
 ---
 
