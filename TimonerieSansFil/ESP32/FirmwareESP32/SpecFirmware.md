@@ -209,14 +209,15 @@ Note : "connexion" signifie ici connecté en wifi au point d'accès. La connexio
 Note : une erreur est prioritaire sur une trame UDP reçue. Une erreur survenue ET une trame UDP reçue pouvant être simultanées (à l'intérieur de la granularité temporelle du logiciel), si l'application (STM32) reçoit une des trames SPI qui ne contiennent pas de trame UDP (erreur, lecture RSSI), elle devra acquitter d'abord l'erreur ou le retour de la valeur du RSSI.
 
 La séquence complète de réception et d'acquittement d'une erreur, déclenchée par le signal RECU, est :
-- L'ESP32 signale par le signal RECU qu'un évènement est à prendre en compte.
+- L'ESP32 signale par le signal RECU à true qu'un évènement est à prendre en compte.
 - L'application envoie une trame de données, contenant le tableau Commande, avec SPEC = 0x10 et LEN = 22.
 - L'ESP32 retourne une trame dont l'octet SPEC contient l'erreur, et aucune donnée.
 - L'application voit l'erreur présente et envoie une trame d'acquittement (octet SPEC = 0x30), avec le tableau Commande, LEN = 22.
 - L'ESP32 retourne la trame dont l'octet SPEC contient l'erreur une seconde fois.
+- L'ESP32 traite l'acquittement et remet le signal RECU à false.
 - L'application voit l'erreur présente et envoie à nouveau une trame d'acquittement (octet SPEC = 0x30), avec le tableau Commande, LEN = 22.
 - L'ESP32 retourne une trame sans erreur, et avec une donnée reçue si disponible.
-- Suite du fonctionnement normal.
+- Suite du fonctionnement normal, l'application attend un signal RECU à true.
 
 La séquence complète de requête du RSSI, déclenchée sur l'initiative de l'application, est :
 - L'application envoie une trame sans donnée et avec l'octet SPEC = 0x80.
