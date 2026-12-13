@@ -30,12 +30,13 @@ La navigation se règle par 4 paramètres : vitesse (+ ou −) et orientation (+
 ```
 README.md                      Présentation publique
 CLAUDE.md                      Ce fichier
-ArchitectureTechnique3.docx    Description complète de l'équipement technique
-Manuel de Pilotage.docx        Utilisation des postes de pilotage
+Docs/ArchitectureTechnique.docx    Description complète de l'équipement technique
+Docs/Manuel de Pilotage.docx        Utilisation des postes de pilotage
+Docs/ArchitectureConsoleMobileHyboot.docx Conception de la console sans fil (en cours)
 TimonerieSansFil/              Sous-projet en cours (voir son CLAUDE.md)
 ```
 
-Les sources des cartes déjà en service (passerelle, timonerie mobile filaire, vérins, jauges, etc.) sont décrites dans `ArchitectureTechnique3.docx` mais **ne sont pas dans ce dépôt**. Elles sont sur le poste de l'auteur.
+Les sources des cartes déjà en service (passerelle, timonerie mobile filaire, vérins, jauges, etc.) sont décrites dans `ArchitectureTechnique.docx` mais **ne sont pas dans ce dépôt**. Elles sont sur le poste de l'auteur.
 
 ## Travail en cours
 
