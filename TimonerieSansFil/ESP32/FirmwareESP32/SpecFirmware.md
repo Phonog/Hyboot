@@ -63,9 +63,7 @@ Pendant le développement, la communication STM32 ↔ ESP32 s'est révélée peu
 4. La timonerie reçoit la trame d'état et y répond ; le dialogue continue indéfiniment.
 5. Côté timonerie : si rien n'est reçu pendant **1 s**, elle réémet sa trame de commande, puis chaque seconde jusqu'à réception d'une trame d'état. Après **3 s** sans réponse, elle se déconnecte et passe en erreur.
 6. Côté passerelle : sans commande reçue pendant **1,5 s**, elle répète la trame d'état vers la timonerie. Si **3 s** après la dernière trame reçue elle n'a toujours rien reçu, elle repasse en mode déconnecté et émet à nouveau vers l'adresse de diffusion toutes les 1,5 s.
-7. Le routeur modem auquel la timonerie sans fil est connecté émet en permanence, toutes les 0.5 s, une trame UDP de 16 octets vers l'adresse de diffusion, port 9003. De ce fait l'ESP32 ne reçoit pas ce trafic et la timonerie n'en est pas affectée sauf pour des considérations d'encombrement temporel.
-
-Note : indépendamment du trafic décrit ici, la passerelle (et le logiciel de simulation) émet périodiquement des trames UDP de 16 octets vers l'adresse de diffusion, port 9003. Ce trafic ne concerne pas la timonerie sans fil, ne doit pas avoir d'impact sauf pour des questions temporelles.
+7. Le routeur modem auquel la timonerie sans fil est connecté émet en permanence, toutes les 0.5 s, une trame UDP de 16 octets émise par la passerelle vers l'adresse de diffusion, port 9003. De ce fait l'ESP32 ne reçoit pas ce trafic et la timonerie n'en est pas affectée sauf pour des considérations d'encombrement temporel.
 
 ---
 
@@ -162,12 +160,12 @@ Vecteurs de test (voir l'annexe).
 | SPEC | Signification | Donnée associée |
 |---|---|---|
 | `0x00` | Paquet vide, cadencement | |
-| `0x01` | Paramètre SSID | Chaine ASCII de longueur max 61, longueur spécifiée dans LEN |
+| `0x01` | Paramètre SSID | Chaine ASCII de longueur max 32, longueur spécifiée dans LEN |
 | `0x02` | Paramètre mot de passe | Chaine ASCII de longueur max 61, longueur spécifiée dans LEN |
-| `0x03` | Paramètre IP destination des trames émises | 4 octets non signés, LEN = 4 |
-| `0x04` | Paramètre Port local | nombre 16 bits non signé LSB en premier, LEN = 2 |
-| `0x05` | Paramètre Port distant | nombre 16 bits non signé LSB en premier, LEN = 2 |
-| `0x06` | Durée timeout de réception en ms | nombre 16 bits non signé LSB en premier, LEN = 2 |
+| `0x03` | Paramètre IP destination des trames émises | 4 octets non signés, LSB en premier, LEN = 4 (par défaut : 192.168.17.80) |
+| `0x04` | Paramètre Port local | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 8001) |
+| `0x05` | Paramètre Port distant | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 9002) |
+| `0x06` | Durée timeout de réception en ms | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 5000) |
 | `0x10` | Trame de données UDP à émettre | tableau Commande, LEN = 22 |
 | `0x20` | Ordre de connexion | LEN = 0 |
 | `0x21` | Ordre de déconnexion | LEN = 0 |
@@ -203,11 +201,12 @@ Les erreurs sont mutuellement exclusives, et sont prioritaires sur la réponse �
 | 0x30 | Timeout de déconnexion |
 | 0x40 | Échec d'émission, par exemple si non connecté |
 | 0x50 | Aucune trame UDP reçue depuis X secondes ; X défini par le paramètre 0x06 |
+| 0x80 | trame de valeur lue du RSSI |
 | … | Autres erreurs à définir |
 
 Note : "connexion" signifie ici connecté en wifi au point d'accès. La connexion logique avec la passerelle est traitée au niveau applicatif ; l'état correspondant est contenu dans la trame d'état.
 
-**Réponse RSSI :** `0x80`. L'octet suivant contient le RSSI un octet signé, valeur en dBm, LEN = 1, pas d'autre donnée. Pour obtenir le RSSI dynamiquement, l'application STM32 insère périodiquement des commandes `0x80`. Le code 0x80 n'est pas persistant.
+**Réponse RSSI :** `0x80 + état`. L'octet suivant contient le RSSI un octet signé, valeur en dBm, LEN = 1, pas d'autre donnée. Pour obtenir le RSSI dynamiquement, l'application STM32 insère périodiquement des commandes `0x80`. Le code 0x80 n'est pas persistant.
 
 Note : une erreur est prioritaire sur une trame UDP reçue. Une erreur survenue ET une trame UDP reçue pouvant être simultanées (à l'intérieur de la granularité temporelle du logiciel), si l'application (STM32) reçoit une des trames SPI qui ne contiennent pas de trame UDP (erreur, lecture RSSI), elle devra acquitter d'abord l'erreur ou le retour de la valeur du RSSI.
 
