@@ -24,7 +24,6 @@ Scripts Python qui émulent sur un PC les éléments du bateau absents de la tab
 
 - Les `.bat` demandent les droits administrateur : ils forcent le profil réseau Ethernet en **Privé**, car Windows le remet en Public et bloque la communication.
 - CANable : l'adressage se fait par **position sur le bus USB** (prises 2 et 3 du hub USB-C), car ces adaptateurs n'ont pas de numéro de série. Il faut la DLL `libusb`. Pour CANgaroo, le lancer en premier.
-- `Procedure.txt` cite `LancerSimulateurEnvironnement.bat` et `CANdapter5.py`, qui n'existent pas sous ces noms.
 
 ## Règles
 
