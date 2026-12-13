@@ -1,4 +1,4 @@
-# Cahier des charges : firmware ESP32-C3 et librairie STM32
+# Cahier des charges : firmware ESP32-C3
 
 Projet Hyboot, sous-projet Timonerie sans fil
 
@@ -27,11 +27,6 @@ Le sous-projet Timonerie sans fil utilise un module d'affichage e-ink **Inkplate
 Pendant le développement, la communication STM32 ↔ ESP32 s'est révélée peu fiable : elle bloque souvent de façon fatale, ce qui est incompatible avec une télécommande de bateau. Une longue analyse n'a pas permis de corriger le défaut. Cela a fait suspecter la spécification SPI-AT d'Espressif elle-même.
 
 **Décision :** abandonner SPI-AT (protocole universel) et le remplacer par un firmware ESP32 dédié à Hyboot, accompagné d'une librairie de communication spécifique côté STM32.
-
-Ce document précise les exigences des deux logiciels :
-
-1. le **firmware ESP32** ;
-2. la **librairie STM32**.
 
 ---
 
