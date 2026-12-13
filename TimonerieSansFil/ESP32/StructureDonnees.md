@@ -5,7 +5,7 @@ Cette info est hors périmètre et ne sert que pour la compréhension.
 
 Voici les définitions en C de ces structures.
 
-`// Mot de commande envoyé par Timonerie sans fil vers PasserelleTimonerie  
+```// Mot de commande envoyé par Timonerie sans fil vers PasserelleTimonerie  
   typedef struct sCommande {  
     int16_t DirBabord ;         // 0  
     int16_t DirTribord ;        // 2
@@ -67,5 +67,6 @@ typedef   struct sEtat {
 typedef union uEtat {
   uint8_t Tampon[sizeof (tsEtat)] ;
   tsEtat  Etat ;                  
-} tuEtat ;`
+} tuEtat ;
+```
 
