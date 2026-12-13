@@ -33,8 +33,10 @@ Interface homme-machine ajoutée dans le coffret : 2 potentiomètres (direction,
 
 | Dossier | Contenu |
 |---|---|
-| `Conception/` | Architecture et conception de la console (document Word) |
+| `Conception/` | Architecture et conception de la console |
 | `ESP32/` | Cahier des charges et sources de la liaison SPI ↔ Wi-Fi (firmware ESP32-C3 et librairie STM32) |
+| `ESP32/FirmwareESP32`| Specs et fichiers du firmware tournant dans le ESP32 | 
+| `ESP32/LibrairieSTM32`| Specs et fichiers de la librairie à intégrer dans l'applicatif STM32 | 
 | `OutilsDeTest/` | Simulateurs Python (PC Windows) pour tester sur table : voir son `CLAUDE.md` |
 
 ## Règles
