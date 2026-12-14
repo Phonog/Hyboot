@@ -320,13 +320,9 @@ La librairie STM32 fait l'objet d'un document séparé.
 
 | Id | Sujet | Gravité |
 |---|---|---|
-
 | Q7 | Détection d'un ESP32 muet, règle de réinitialisation matérielle | Important |
-
 | Q12 | Exigences non fonctionnelles absentes | Important |
-
 | Q14 | Cause racine du défaut SPI-AT non établie | Important |
-
 | Q15 | Incohérences de forme et de référence | Mineur |
 
 ---
