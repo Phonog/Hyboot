@@ -34,7 +34,14 @@ Ne pas modifier.
 
 # SPI
 
-Ne pas modifier.
+La fréquence 15 MHz excède la fréquence max acceptable par le ESP32 en mode esclave. Le paramétrage sera :
+
+Diviseur = 16
+* Fréquence = 7.5 MHz
+* Mode 0 : CPOL=0, CPHA=0
+* Ordre des bits : MSB en premier
+* Taille du mot : 8 bits
+* Mode Master.
 
 # Signal hardware
 
