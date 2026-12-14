@@ -87,16 +87,21 @@ Le cahier d'origine demande une recopie brute des trames UDP et des échanges ca
 ### 5.1 Côté STM32
 
 - Les trames de données sont deux **unions** contenant une structure de données et un tableau d'octets : **44 octets** pour l'état, **22 octets** pour la commande. L'application manipule ces deux structures.
+- Le signal **Enable** du SPI est mis à l'état actif.
 - La librairie de communication **transfère par SPI** le tableau d'octets de commande et **reçoit par SPI** le tableau d'octets d'état.
+- Le signal **Enable** du SPI est mis à l'état inactif.
 - Des mécanismes de protection adéquats sont nécessaires : la transmission UDP n'est pas synchrone avec la génération et l'utilisation des données par l'application.
-- Le transfert SPI se fait **en DMA**.
+- Le transfert SPI se fait par une boucle de programme.
 - **PA15** est configurée en entrée logique avec pull-up. Elle reçoit le signal `RECU`  indiquant une donnée disponible ou une erreur détectée dans l'ESP32.
 
 ### 5.2 Côté ESP32
 
 - Chaque trame UDP reçue est **recopiée brute** dans le tampon de trame SPI. Ce tampon est complété par la longueur et l'octet SPEC, et le CRC est calculé puis placé juste après la fin de la donnée.
+- L'ESP32 initialise le DMA pour gérer la transmission en mode esclave, et charge le tampon du SPI avec le premier octet à émettre. La séquence sera déclenchée sur détection du **Enable** (sélection de l'esclave SPI) actif.
 - L'ESP32 met alors à `true` le **signal de donnée disponible `RECU`**, recopié sur la sortie **IO3** (`true` = niveau bas).
-- L'ESP32 détecte le cycle de transmission par le signal **Enable** (sélection de l'esclave SPI).
+- Le STM32 détecte le signal RECU et actionne la boucle de transmission SPI
+- L'ESP32 détecte le cycle de transmission par le signal **Enable**. Ceci déclenche la séquence DMA qui transfère un par un les octets du buffer (8 bits) du SPI vers le tableau de données reçues et du tableau des données envoyées vers le buffer du SPI.
+- La séquence DMA s'arrête quand **Enable** devient inactif.
 - À la fin de la transmission, le tampon SPI contient la trame de commande. L'ESP32 la dépouille immédiatement, l'émet en UDP vers l'adresse de la passerelle, remet le sisgnal `RECU` à `false` ; PA15 repasse à haut.
 - Si une nouvelle trame SPI contenant le tableau Commande est reçue alors que le wifi n'est pas disponible (transmission précédente non terminée par exemple), il sera transmis en UDP dès que possible, mais en laissant un délai minimal de 100 ms avec le début de l'émission précédente.
 - Si une trame Commande est reçue alors que l'ESP32 est incapable de l'envoyer (par exemple s'il est déconnecté), il lève la condition d'erreur 0x40.
@@ -191,7 +196,8 @@ Mutuellement exclusifs
 | 2 | Connecté |
 | 3 | Déconnexion en cours |
 
-**Erreurs.** Elles sont **persistantes** : elles doivent être acquittées (`0x30`) pour disparaître. La longueur est alors zéro ; aucune donnée n'accompagne le code d'erreur.
+**Erreurs.** Elles sont **persistantes** : elles doivent être acquittées (`0x30`) pour disparaître. 
+Si une erreur a déclenché dans le firmware la compilation d'une structure de diagnostic, elle est retournée comme donnée au lieu de la trame UDP normale. La longueur est alors celle de la structure.
 Les erreurs sont mutuellement exclusives, et sont prioritaires sur la réponse à la commande 0x80 (requête du RSSI).
 
 | Code | Signification |
@@ -214,7 +220,7 @@ La séquence complète de réception et d'acquittement d'une erreur, déclenché
 - L'ESP32 signale par le signal RECU à true qu'un évènement est à prendre en compte.
 - L'application envoie une trame de données, contenant le tableau Commande, avec SPEC = 0x10 et LEN = 22.
 - Comme une erreur est présente, l'ESP32 ignore la donnée reçue (le tableau Commande).
-- L'ESP32 retourne une trame dont l'octet SPEC contient l'erreur, et aucune donnée.
+- L'ESP32 retourne une trame dont l'octet SPEC contient l'erreur, et la donnée est la structure d'erreur visant à diagnostiquer le problème ; LEN = longueur de ladite structure.
 - L'application voit l'erreur présente et envoie une trame d'acquittement (octet SPEC = 0x30), sans donnée.
 - L'ESP32 retourne la trame dont l'octet SPEC contient l'erreur une seconde fois.
 - L'ESP32 traite l'acquittement et remet le signal RECU à false.
@@ -235,7 +241,50 @@ Note : l'application dispose en permanence de la valeur à jour du tableau Comma
 
 ---
 
-## 8. Exigences
+## 8. Configuration hardware et software, comportement en seesion
+
+### 8.1 SPI
+
+* Mode : esclave
+* Taille du mot : 8 bits
+* Ordre des bits : MSB en premier
+* Horloge : mode 0 (CPOL = 0, CPHA = 0)
+
+### 8.2 Signal RECU
+
+Sort sur IO3, niveau bas = true, état après reset : haute impédance, puis push-pull niveau haut.
+
+### 8.3 Filtrage des trames UDP entrantes
+
+* Le wifi se connecte sur le point d'accès en invoquant le DHCP
+* Le wifi doit être configuré en mode UDP.
+* Il ne doit accepter de trames entrantes que sur son adresse IP propre ou l'adresse .255, ET sur le port 9002
+
+### 8.4 Démarrage
+Dans ce paragraphe "connecté" signifie connecté au SSID après vérification du mot de passe, et non connecté logiquement, ce qui est du niveau applicatif.
+
+* Au démarrage, le module scrute les réseaux wifi disponibles et attend un ordre de connexion sur l'un d'eux
+* Si il reçoit un ordre de connexion :
+** si le SSID demandé a déjà été détecté, il se connecte. En cas d'échec il réitère jusqu'à 2 fois avant de retourner un état d'échec.
+++ si le SSID demandé est absent de la liste, il retourne un état d'échec immédiatement.
+
+* une fois connecté, il n'engage aucun échange avec l'hôte de sa propre initiative
+
+### 8.5 En cours de session
+
+* Si une déconnexion a lieu (par exemple si la timonerie est hors de portée du point d'accès), une tentative de reconnexion unique est permise si elle peut être faite en moins de 1.5 s
+* Si impossible de reconnecter en 1.5 s, ou si reconnexion possible en 1.5 s mais que la tentative de reconnexion a échoué, une erreur de déconnexion est signalée, et aucune émission de trame ne sera tentée.
+* La cessation du trafic n'a pas à être détectée à ce niveau. C'est l'affaire de l'applicatif.
+
+### 8.6 Persistence des paramètres
+
+* Aucun paramètre ne sera mémorisé pour la session ultérieure
+
+## 8.7 Diagnostics
+
+* En cas d'erreur, un courte structure de données (à définir) sera retournée avec la trame portant l'indication d'erreur
+
+## 9. Exigences
 
 | N° | Exigence |
 |---|---|
@@ -261,22 +310,23 @@ La librairie STM32 fait l'objet d'un document séparé.
 
 ---
 
-## 9. Règles de codage
+## 10. Règles de codage
 
 *À préciser* (reprise de la version d'origine). Sujets à couvrir : langage et cadre de développement côté ESP32 (ESP-IDF ou Arduino-ESP32) et versions, style de nommage, langue des commentaires, gestion de la mémoire, traitement des erreurs.
 
 ---
 
-## 10. Points ouverts
+## 11. Points ouverts
 
 | Id | Sujet | Gravité |
 |---|---|---|
-| Q5 | Interface SPI physique non définie | Bloquant |
-| Q6 | Comportement au démarrage, persistance des paramètres, reconnexion | Important |
+
 | Q7 | Détection d'un ESP32 muet, règle de réinitialisation matérielle | Important |
-| Q9 | Filtrage par l'ESP32 (source, longueur), flux de surveillance de 16 octets | Important |
+
 | Q12 | Exigences non fonctionnelles absentes | Important |
+
 | Q14 | Cause racine du défaut SPI-AT non établie | Important |
+
 | Q15 | Incohérences de forme et de référence | Mineur |
 
 ---
@@ -292,4 +342,4 @@ CRC-8, polynôme 0x07, initialisation 0x00, sans inversion de bits, sans XOR fin
 | `00 80` (demande de RSSI) | `0x89` |
 | `00 20` (ordre de connexion) | `0xE0` |
 | `01 80 C4` (réponse RSSI de −60 dBm, `0xC4` en entier signé 8 bits) | `0x8F` |
-| `16 10` suivi des octets `00` à `15` (LEN = 22, SPEC = 0x10, données `00 01 … 15`) | `0xB6` |
+| ` 10` suivi des octets `00` à `15` (LEN = 22, SPEC = 0x10, données `00 01 … 15`) | `0xB6` |
