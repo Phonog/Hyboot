@@ -6,14 +6,13 @@ Projet Hyboot, sous-projet Timonerie sans fil
 |---|---|
 | Objet | Liaison SPI ↔ UDP entre le STM32 et l'ESP32-C3 de la carte Inkplate 6Motion |
 | Remplace | Le firmware SPI-AT fourni par Espressif |
-| Statut | **Version reformatée, en cours de révision.** Remise en forme de `SpecFirmwareSpecial.txt`, sans changement de décision de conception |
+| Statut | **Version reformatée, en cours de révision.** Issue du document `SpecFirmwareSpecial.txt`, obsolète |
 | Source de vérité | Ce fichier, une fois validé |
 
 **Lecture des marques :**
 
-- `E1` à `E13` reprennent la numérotation des exigences de la version d'origine (§5, points 1/ à 13/).
-- **⚠ Qn** signale un point ambigu, incohérent ou manquant à trancher. Le détail et les propositions sont dans la revue (`Revue-Hyboot.md`). La liste est au §10.
-- Les passages marqués « interprétation » ne sont pas écrits tels quels dans la version d'origine : ils sont à confirmer.
+- `Exx` reprennent la numérotation des exigences de la version d'origine (§5, points 1/ à 13/).
+- **⚠ Qn** signale un point ambigu, incohérent ou manquant à trancher. Le détail et les propositions sont dans la revue (`Revue-Hyboot.md`). La liste est au §11.
 
 ---
 
@@ -67,7 +66,7 @@ Pendant le développement, la communication STM32 ↔ ESP32 s'est révélée peu
 
 ---
 
-## 4. Répartition des responsabilités (interprétation)
+## 4. Répartition des responsabilités
 
 Le cahier d'origine demande une recopie brute des trames UDP et des échanges cadencés par le STM32. On en déduit la répartition suivante, **à confirmer** :
 
@@ -123,8 +122,6 @@ Ce mode de fonctionnement est celui de la routine normale. Les cas particuliers 
 Dans ces cas, l'émission d'une trame SPI par le STM32 n'est pas en réponse à la transition de PA15 (signal `RECU`), mais de sa propre initiative.
 La requête de RSSI met à true le signal RECU pour que l'application récupère la réponse.
 
-> ⚠ **Q5** : l'interface SPI physique n'est pas définie (mode CPOL/CPHA, fréquence, ordre des bits, polarité du Enable, broches). Voir §10.
-
 ---
 
 ## 6. Format des trames SPI
@@ -162,20 +159,23 @@ Vecteurs de test (voir l'annexe).
 
 ### 7.1 Du STM32 vers l'ESP32
 
+Note : une exigence est de réduire le temps de transmission du tableau de commande pour réduire le temps de réaction au changement des commandes manuelles. Dans ce but, partout où c'est possible, les trames SPI comportent le tableau de commande avec LEN = 22.
+
 | SPEC | Signification | Donnée associée |
 |---|---|---|
 | `0x00` | Paquet vide, cadencement | |
 | `0x01` | Paramètre SSID | Chaine ASCII de longueur max 32, longueur spécifiée dans LEN |
 | `0x02` | Paramètre mot de passe | Chaine ASCII de longueur max 61, longueur spécifiée dans LEN |
 | `0x03` | Paramètre IP destination des trames émises | 4 octets non signés, LSB en premier, LEN = 4 (par défaut : 192.168.17.80) |
-| `0x04` | Paramètre Port local | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 8001) |
-| `0x05` | Paramètre Port distant | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 9002) |
+| `0x04` | Paramètre Port local | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 9002) |
+| `0x05` | Paramètre Port distant | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 8001) |
 | `0x06` | Durée timeout de réception en ms | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 5000) |
 | `0x10` | Trame de données UDP à émettre | tableau Commande, LEN = 22 |
 | `0x20` | Ordre de connexion | LEN = 0 |
 | `0x21` | Ordre de déconnexion | LEN = 0 |
 | `0x30` | Acquittement de la dernière erreur : cette erreur disparaît du paquet retourné par l'ESP32 | LEN = 0 |
 | `0x80` | Demande de lecture du RSSI | tableau Commande, LEN = 22 |
+| `0x90` | Demande de lecture numéro de version | LEN = 0 |
 | `0xA5` | Ordre de réinitialisation | LEN = 0 |
 
 D'autres commandes pourront être ajoutées si le besoin apparaît.
@@ -207,12 +207,9 @@ Les erreurs sont mutuellement exclusives, et sont prioritaires sur la réponse �
 | 0x30 | Timeout de déconnexion |
 | 0x40 | Échec d'émission, par exemple si non connecté |
 | 0x50 | Aucune trame UDP reçue depuis X secondes ; X défini par le paramètre 0x06 |
-| 0x80 | trame de valeur lue du RSSI |
 | … | Autres erreurs à définir |
 
 Note : "connexion" signifie ici connecté en wifi au point d'accès. La connexion logique avec la passerelle est traitée au niveau applicatif ; l'état correspondant est contenu dans la trame d'état.
-
-**Réponse RSSI :** `0x80 + état`. L'octet suivant contient le RSSI un octet signé, valeur en dBm, LEN = 1, pas d'autre donnée. Pour obtenir le RSSI dynamiquement, l'application STM32 insère périodiquement des commandes `0x80`. Le code 0x80 n'est pas persistant.
 
 Note : une erreur est prioritaire sur une trame UDP reçue. Une erreur survenue ET une trame UDP reçue pouvant être simultanées (à l'intérieur de la granularité temporelle du logiciel), si l'application (STM32) reçoit une des trames SPI qui ne contiennent pas de trame UDP (erreur, lecture RSSI), elle devra acquitter d'abord l'erreur ou le retour de la valeur du RSSI.
 
@@ -228,16 +225,26 @@ La séquence complète de réception et d'acquittement d'une erreur, déclenché
 - L'ESP32 retourne une trame sans erreur, et avec une donnée reçue si disponible.
 - Suite du fonctionnement normal, l'application attend un signal RECU à true.
 
-La séquence complète de requête du RSSI, déclenchée sur l'initiative de l'application, est :
-- L'application envoie une trame sans donnée et avec l'octet SPEC = 0x80.
+**Retour de données accessoires :** 
+
+* Pour le RSSI : `0x80 + état`. L'octet suivant contient le RSSI sur un octet signé, valeur en dBm, LEN = 1, pas d'autre donnée. Pour obtenir le RSSI dynamiquement, l'application STM32 insère périodiquement des commandes `0x80`. Le code 0x80 n'est pas persistant.
+* Pour le numéro de version : `0x90 + état`. La donnée contient le numéro de version sous la forme d'un nombre calculé ainsi : 
+100 x Version majeure + Version mineure. Cette requête n'a besoin d'être envoyée qu'une fois lors de l'initialisation, d'où l'absence de trame Commande dans la trame SPI qui contient l'ordre 0x90.
+
+| Code | Signification |
+|---|---|
+| 0x80 | Retour de la valeur lue du RSSI, LEN = 1 |
+| 0x90 | Retour de la valeur lue du numéro de version, LEN = 2 |
+
+La séquence complète de chacune de ces requêtes, déclenchée sur l'initiative de l'application, est :
+- L'application envoie une trame avec l'octet SPEC = le code de requête, et la donnée spécifiée en 7.1.
 - L'ESP32 retourne une trame de données si disponible, sinon une trame vide.
 - L'ESP32 prépare la réponse à la requête et met le signal RECU à true.
 - L'application attend le signal RECU. Quand il arrive, elle envoie une trame de donnée avec l'octet SPEC = 0x10, et le tableau Commande avec LEN = 22.
-- L'ESP32 retourne une trame avec une donnée de longueur 1 et l'octet SPEC = 0x80, puis remet le signal RECU à false.
+- L'ESP32 retourne une trame avec une donnée et l'octet SPEC conformes au tableau ci-dessus, puis remet le signal RECU à false.
 - L'application récupère la donnée.
 - Suite du fonctionnement normal.
 
-Note : l'application dispose en permanence de la valeur à jour du tableau Commande. Cette valeur est émise le plus souvent possible, pour éviter les délais d'acheminement, car le temps de réaction est critique s'agissant de la commande, alors que des retards dans l'état sont tolérables.
 
 ---
 
@@ -274,7 +281,7 @@ Dans ce paragraphe "connecté" signifie connecté au SSID après vérification d
 
 * Si une déconnexion a lieu (par exemple si la timonerie est hors de portée du point d'accès), une tentative de reconnexion unique est permise si elle peut être faite en moins de 1.5 s
 * Si impossible de reconnecter en 1.5 s, ou si reconnexion possible en 1.5 s mais que la tentative de reconnexion a échoué, une erreur de déconnexion est signalée, et aucune émission de trame ne sera tentée.
-* La cessation du trafic n'a pas à être détectée à ce niveau. C'est l'affaire de l'applicatif.
+* La cessation du trafic est détecté détectée à ce niveau selon le timeout spécifié par la commande 0x06. Ceci est reporté à l'applicatif par l'erreur 0x50.
 
 ### 8.6 Persistence des paramètres
 
@@ -312,7 +319,16 @@ La librairie STM32 fait l'objet d'un document séparé.
 
 ## 10. Règles de codage
 
-*À préciser* (reprise de la version d'origine). Sujets à couvrir : langage et cadre de développement côté ESP32 (ESP-IDF ou Arduino-ESP32) et versions, style de nommage, langue des commentaires, gestion de la mémoire, traitement des erreurs.
+* Le codage se fera en dialecte Arduino (Mélange de C et de C++).
+* Environnement de développement : Arduino IDE2.
+* Commentaires en français.
+* Versions : une version majeure et une version mineure stockées dans une constante, par exemple 215 = majeure 2, mineure 15.
+* Nommage des identifiants (variables et fonctions) : exemples : SignalRecu, CompteurIterations, LectureReponse(), etc.
+* Nommage des macros et constantes : exemples : DUREE_TIMEROUT, PORT_LOCAL
+* Pas d'allocation dynamique de mémoire
+* Utilisation de structures de données au lieu de variables indépendantes quand c'est pertinent.
+* Pour les constantes de petite taille, préférer les macros ; pour celles de grande taille, préférer les structures initialisées et stockées en mémoire de programme.
+* Utilisation de compilation conditionnelle pour réserver la place des développements dont la spécification est en attente pour faciliter l'ajout ultérieur.
 
 ---
 
