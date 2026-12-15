@@ -229,6 +229,11 @@ La séquence complète de réception et d'acquittement d'une erreur, déclenché
 - L'ESP32 retourne une trame sans erreur (sauf si une nouvelle erreur est survenue depuis), et avec une donnée reçue si disponible.
 - Suite du fonctionnement normal, l'application attend un signal RECU à true. Si une nouvelle erreur a été détectée, la séquence reprend au début.
 
+**Chronogramme de cette séquence :**
+
+- <img width="1568" height="1384" alt="erreur" src="https://github.com/user-attachments/assets/49bc8679-a1f6-46ee-b295-fafe94956f2d" />
+
+
 **Retour de données accessoires :** 
 
 * Pour le RSSI : `0x80 + état`. L'octet suivant contient le RSSI sur un octet signé, valeur en dBm, LEN = 1, pas d'autre donnée. Pour obtenir le RSSI dynamiquement, l'application STM32 insère périodiquement des commandes `0x80`. Le code 0x80 n'est pas persistant.
@@ -248,6 +253,10 @@ La séquence complète de chacune de ces requêtes, déclenchée sur l'initiativ
 - L'ESP32 retourne une trame avec une donnée et l'octet SPEC conformes au tableau ci-dessus, puis remet le signal RECU à false.
 - L'application récupère la donnée.
 - Suite du fonctionnement normal.
+
+**Chronogramme de cette séquence :**
+
+<img width="1568" height="1200" alt="requete" src="https://github.com/user-attachments/assets/74ee5d5a-00ce-4226-8751-9b2e8a3dc109" />
 
 
 ---
