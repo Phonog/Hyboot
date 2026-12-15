@@ -28,6 +28,8 @@ Pendant le développement, la communication STM32 ↔ ESP32 s'est révélée peu
 **Décision :** abandonner SPI-AT (protocole universel) et le remplacer par un firmware ESP32 dédié à Hyboot, accompagné d'une librairie de communication spécifique côté STM32.
 Dans le dépôt Git, le firmware et la librairie ont chacun leur répertoire distinct dans le répertoire ESP32.
 
+Note : la spec de la librairie est à écrire.
+
 ---
 
 ## 2. Environnement d'utilisation
