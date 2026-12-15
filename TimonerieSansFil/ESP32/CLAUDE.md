@@ -38,9 +38,9 @@ Le firmware **SPI-AT** d'Espressif rendait la communication STM32 ↔ ESP32 non 
 
 ## État du travail
 
-- La spécification est **en cours de rédaction** : points ouverts listés au §10 (marque ⚠ Qn).
+- La spécification est **en cours de rédaction** : points ouverts listés au §11 (marque ⚠ Qn).
 - `FirmwareESP32/` et `LibrairieSTM32/` ne contiennent pas encore de sources.
-- Environnement : Arduino IDE 2 (exigence E15). Règles de codage : **non décidées** (§9 de la spécification).
+- Environnement : Arduino IDE 2 (exigence E15).
 
 ## Règles pour Claude
 
