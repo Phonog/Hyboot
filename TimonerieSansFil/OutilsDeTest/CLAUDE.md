@@ -1,6 +1,6 @@
 # Outils de test sur table
 
-Scripts Python qui émulent sur un PC les éléments du bateau absents de la table, pour tester la carte passerelle, la timonerie filaire et la timonerie sans fil. Mode d'emploi complet : `Procedure.txt`.
+Scripts Python qui émulent sur un PC les éléments du bateau absents de la table, pour tester la carte passerelle, la timonerie filaire et la timonerie sans fil. Mode d'emploi complet : `Procedure.md`.
 
 **Tous ces outils sont pour Windows** (modules `msvcrt`, `netsh`, PowerShell, fichiers `.bat`). Ils ne s'exécutent pas sous Linux. On peut seulement vérifier leur syntaxe (`python -m py_compile`).
 
