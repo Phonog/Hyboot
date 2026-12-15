@@ -26,13 +26,14 @@ Le sous-projet Timonerie sans fil utilise un module d'affichage e-ink **Inkplate
 Pendant le développement, la communication STM32 ↔ ESP32 s'est révélée peu fiable : elle bloque souvent de façon fatale, ce qui est incompatible avec une télécommande de bateau. Une longue analyse n'a pas permis de corriger le défaut. Cela a fait suspecter la spécification SPI-AT d'Espressif elle-même.
 
 **Décision :** abandonner SPI-AT (protocole universel) et le remplacer par un firmware ESP32 dédié à Hyboot, accompagné d'une librairie de communication spécifique côté STM32.
+Dans le dépôt Git, le firmware et la librairie ont chacun leur répertoire distinct dans le répertoire ESP32.
 
 ---
 
 ## 2. Environnement d'utilisation
 
 - La timonerie sans fil communique avec le reste du bateau par **trames UDP en Wi-Fi**.
-- Le bateau comporte un **routeur-modem Teltonika RUT901** (les procédures de test parlent d'un RUT900 « ou équivalent », voir Q15) qui relie le réseau Ethernet interne et le Wi-Fi.
+- Le bateau comporte un **routeur-modem Teltonika RUT901** qui relie le réseau Ethernet interne et le Wi-Fi. Pour le test sur table, le banc de test est équipé d'un RUT900, fonctionnellement équivalent.
 - La timonerie dialogue avec la **carte passerelle**, qui interagit avec tout le reste du bateau.
 - Les données échangées sont **uniquement des états**. La machine d'état de la passerelle est télécommandée par la timonerie, qui n'est qu'un terminal.
 - Conséquence : la perte d'une trame UDP n'a **aucun impact logique**, seulement temporel.
@@ -220,10 +221,11 @@ La séquence complète de réception et d'acquittement d'une erreur, déclenché
 - L'ESP32 retourne une trame dont l'octet SPEC contient l'erreur, et la donnée est la structure d'erreur visant à diagnostiquer le problème ; LEN = longueur de ladite structure.
 - L'application voit l'erreur présente et envoie une trame d'acquittement (octet SPEC = 0x30), sans donnée.
 - L'ESP32 retourne la trame dont l'octet SPEC contient l'erreur une seconde fois.
-- L'ESP32 traite l'acquittement et remet le signal RECU à false.
+- L'ESP32 traite l'acquittement et remet le signal RECU à false, sauf si une trame UDP est arrivée dans l'intervalle.
+- Si l'ESP32 a déjà remis RECU à false, et qu'une trame UDP est arrivée avant que le maître ait envoyé la trame suivante, le signal RECU est remis à true.
 - L'application voit l'erreur présente dans la trame reçue et envoie à nouveau une trame d'acquittement (octet SPEC = 0x30), sans donnée.
-- L'ESP32 retourne une trame sans erreur, et avec une donnée reçue si disponible.
-- Suite du fonctionnement normal, l'application attend un signal RECU à true.
+- L'ESP32 retourne une trame sans erreur (sauf si une nouvelle erreur est survenue depuis), et avec une donnée reçue si disponible.
+- Suite du fonctionnement normal, l'application attend un signal RECU à true. Si une nouvelle erreur a été détectée, la séquence reprend au début.
 
 **Retour de données accessoires :** 
 
