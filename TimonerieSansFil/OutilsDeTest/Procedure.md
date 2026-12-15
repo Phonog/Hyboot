@@ -32,8 +32,6 @@ Notes :
 2. La DLL `libusb` est nécessaire pour que le script accède au pilote USB.
 3. Les CANable n'ont pas de numéro de série USB : ils sont distingués par leur **position de branchement**. Ils doivent être connectés sur les **prises USB 2 et 3** du hub raccordé en USB-C.
 
-**Variante :** utiliser un CANdapter commandé en port COM, avec le script `CANdapter5.py` (absent du dépôt). Moins rapide, avec des débordements (overrun) fréquents.
-
 ## 2. C3-Cockpit
 
 1. Connecter la carte passerelle par un cordon RJ45 sur la prise Ethernet du PC, soit directement, soit en passant par le routeur-modem Teltonika.
