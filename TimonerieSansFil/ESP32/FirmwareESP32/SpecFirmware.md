@@ -231,7 +231,7 @@ La séquence complète de réception et d'acquittement d'une erreur, déclenché
 
 **Chronogramme de cette séquence :**
 
-- <img width="1568" height="1384" alt="erreur" src="https://github.com/user-attachments/assets/49bc8679-a1f6-46ee-b295-fafe94956f2d" />
+<img width="1568" height="1384" alt="erreur" src="https://github.com/user-attachments/assets/49bc8679-a1f6-46ee-b295-fafe94956f2d" />
 
 
 **Retour de données accessoires :** 
