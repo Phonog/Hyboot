@@ -104,7 +104,8 @@ Le cahier d'origine demande une recopie brute des trames UDP et des échanges ca
 - Le STM32 détecte le signal RECU et actionne la boucle de transmission SPI
 - L'ESP32 détecte le cycle de transmission par le signal **Enable**. Ceci déclenche la séquence DMA qui transfère un par un les octets du buffer (8 bits) du SPI vers le tableau de données reçues et du tableau des données envoyées vers le buffer du SPI.
 - La séquence DMA s'arrête quand **Enable** devient inactif.
-- À la fin de la transmission, le tampon SPI contient la trame de commande. L'ESP32 la dépouille immédiatement, l'émet en UDP vers l'adresse de la passerelle, remet le signal `RECU` à `false` ; PA15 repasse à haut.
+- A ce moment, l'ESP32 remet le signal `RECU` à `false` le plus vite possible, pour éviter l'émission par le maître d'une trame de données inutilement ; PA15 repasse à haut.
+- À ce moment aussi, le tampon SPI contient la trame de commande. L'ESP32 la dépouille immédiatement, l'émet en UDP vers l'adresse de la passerelle.
 - Si une nouvelle trame SPI contenant le tableau Commande est reçue alors que le wifi n'est pas disponible (transmission précédente non terminée par exemple), il sera transmis en UDP dès que possible, mais en laissant un délai minimal de 100 ms avec le début de l'émission précédente.
 - Si une trame Commande est reçue alors que l'ESP32 est incapable de l'envoyer (par exemple s'il est déconnecté), il lève la condition d'erreur 0x40.
 - Si **plusieurs trames UDP** arrivent avant qu'une séquence de lecture SPI ait eu lieu, **la plus récente écrase les plus anciennes**. Un **double tampon commutable** et des **sections critiques** sont nécessaires à cet endroit.
@@ -141,9 +142,9 @@ Le SPI est full duplex : à chaque échange, **64 octets** circulent dans chaque
 
 Longueur totale 64 octets, donc **donnée utile ≤ 61 octets**. Les trames de 44 et 22 octets y tiennent.
 
-**Paquet vide :** si LEN = 0, le paquet est vide. Cela permet de maintenir une cadence fixe si nécessaire, qu'il y ait ou non des données à transmettre. L'octet SPEC reste valide. Exemple : relecture du mot d'état/erreur ou requête pour avoir le RSSI.
+**Paquet émis vide :** si LEN = 0, le paquet est vide. Cela permet de maintenir une cadence fixe si nécessaire, qu'il y ait ou non des données à transmettre. L'octet SPEC reste valide. Exemple : relecture du mot d'état/erreur ou requête pour avoir le RSSI ou le numéro de version.
 
-**Exception :** dans le sens ESP32 → STM32, si LEN = 1 et SPEC = `0x80`, la donnée est le **RSSI** et non un paquet UDP.
+**Paquet reçu vide :** dans le cas où le maître envoie une commande qui doit retourner normalement le tableau Etat, si une nouvelle trame UDP n'est pas arrivée depuis la lecture précédente, le tampon d'émission SPI du firmware est vide et la trame SPI retournée est vide. Ceci peut arriver notamment après une séquence de traitement d'un état d'erreur ou de relecture du RSSI ou du numéro de version, quand le maître détecte un signal `RECU` vrai car il l'a relu avant que l'ESP32 ait eu le temps de le remettre à `false`. Cette situation doit être considérée normale.
 
 ### CRC8 (E12)
 
