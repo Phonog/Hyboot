@@ -325,7 +325,7 @@ La librairie STM32 fait l'objet d'un document séparé.
 ## 10. Règles de codage
 
 * Le codage se fera en dialecte Arduino (Mélange de C et de C++).
-* Environnement de développement : Arduino IDE2.
+* Environnement de développement : Arduino IDE2 + pilote SPI esclave ESP-IDF.
 * Commentaires en français.
 * Versions : une version majeure et une version mineure stockées dans une constante, par exemple 215 = majeure 2, mineure 15.
 * Nommage des identifiants (variables et fonctions) : exemples : SignalRecu, CompteurIterations, LectureReponse(), etc.
