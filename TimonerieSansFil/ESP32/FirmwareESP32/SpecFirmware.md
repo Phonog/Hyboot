@@ -101,7 +101,7 @@ Le cahier d'origine demande une recopie brute des trames UDP et des échanges ca
 - Le STM32 détecte le signal RECU et actionne la boucle de transmission SPI
 - L'ESP32 détecte le cycle de transmission par le signal **Enable**. Ceci déclenche la séquence DMA qui transfère un par un les octets du buffer (8 bits) du SPI vers le tableau de données reçues et du tableau des données envoyées vers le buffer du SPI.
 - La séquence DMA s'arrête quand **Enable** devient inactif.
-- À la fin de la transmission, le tampon SPI contient la trame de commande. L'ESP32 la dépouille immédiatement, l'émet en UDP vers l'adresse de la passerelle, remet le sisgnal `RECU` à `false` ; PA15 repasse à haut.
+- À la fin de la transmission, le tampon SPI contient la trame de commande. L'ESP32 la dépouille immédiatement, l'émet en UDP vers l'adresse de la passerelle, remet le signal `RECU` à `false` ; PA15 repasse à haut.
 - Si une nouvelle trame SPI contenant le tableau Commande est reçue alors que le wifi n'est pas disponible (transmission précédente non terminée par exemple), il sera transmis en UDP dès que possible, mais en laissant un délai minimal de 100 ms avec le début de l'émission précédente.
 - Si une trame Commande est reçue alors que l'ESP32 est incapable de l'envoyer (par exemple s'il est déconnecté), il lève la condition d'erreur 0x40.
 - Si **plusieurs trames UDP** arrivent avant qu'une séquence de lecture SPI ait eu lieu, **la plus récente écrase les plus anciennes**. Un **double tampon commutable** et des **sections critiques** sont nécessaires à cet endroit.
@@ -248,7 +248,7 @@ La séquence complète de chacune de ces requêtes, déclenchée sur l'initiativ
 
 ---
 
-## 8. Configuration hardware et software, comportement en seesion
+## 8. Configuration hardware et software, comportement en session
 
 ### 8.1 SPI
 
@@ -256,6 +256,8 @@ La séquence complète de chacune de ces requêtes, déclenchée sur l'initiativ
 * Taille du mot : 8 bits
 * Ordre des bits : MSB en premier
 * Horloge : mode 0 (CPOL = 0, CPHA = 0)
+
+Note : la fréquence de transmission est fixée par le CLK du maître (le STM32). Le hardware du ESP32 limite la fréquence à 10 MHz. La spécification de la librairie qui s'exécute sur le STM32 en tient compte.
 
 ### 8.2 Signal RECU
 
@@ -270,12 +272,11 @@ Sort sur IO3, niveau bas = true, état après reset : haute impédance, puis pus
 ### 8.4 Démarrage
 Dans ce paragraphe "connecté" signifie connecté au SSID après vérification du mot de passe, et non connecté logiquement, ce qui est du niveau applicatif.
 
-* Au démarrage, le module scrute les réseaux wifi disponibles et attend un ordre de connexion sur l'un d'eux
-* Si il reçoit un ordre de connexion :
-** si le SSID demandé a déjà été détecté, il se connecte. En cas d'échec il réitère jusqu'à 2 fois avant de retourner un état d'échec.
-++ si le SSID demandé est absent de la liste, il retourne un état d'échec immédiatement.
+* Au démarrage, le module scrute les réseaux wifi disponibles et attend un ordre de connexion sur l'un d'eux.
+* Si il reçoit un ordre de connexion et que le SSID demandé a déjà été détecté, il se connecte. En cas d'échec il réitère jusqu'à 2 fois avant de retourner un état d'échec.
+* Si il reçoit un ordre de connexion et que le SSID demandé est absent de la liste, il retourne un état d'échec immédiatement.
 
-* une fois connecté, il n'engage aucun échange avec l'hôte de sa propre initiative
+* une fois connecté, il n'engage aucun échange avec l'hôte de sa propre initiative.
 
 ### 8.5 En cours de session
 
@@ -287,7 +288,7 @@ Dans ce paragraphe "connecté" signifie connecté au SSID après vérification d
 
 * Aucun paramètre ne sera mémorisé pour la session ultérieure
 
-## 8.7 Diagnostics
+### 8.7 Diagnostics
 
 * En cas d'erreur, un courte structure de données (à définir) sera retournée avec la trame portant l'indication d'erreur
 
@@ -354,4 +355,4 @@ CRC-8, polynôme 0x07, initialisation 0x00, sans inversion de bits, sans XOR fin
 | `00 80` (demande de RSSI) | `0x89` |
 | `00 20` (ordre de connexion) | `0xE0` |
 | `01 80 C4` (réponse RSSI de −60 dBm, `0xC4` en entier signé 8 bits) | `0x8F` |
-| ` 10` suivi des octets `00` à `15` (LEN = 22, SPEC = 0x10, données `00 01 … 15`) | `0xB6` |
+| `16 10` suivi des octets `00` à `15` (LEN = 22, SPEC = 0x10, données `00 01 … 15`) | `0xB6` |
