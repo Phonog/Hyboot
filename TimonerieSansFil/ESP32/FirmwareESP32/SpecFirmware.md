@@ -12,7 +12,7 @@ Projet Hyboot, sous-projet Timonerie sans fil
 **Lecture des marques :**
 
 - `Exx` reprennent la numérotation des exigences de la version d'origine (§5, points 1/ à 13/).
-- **⚠ Qn** signale un point ambigu, incohérent ou manquant à trancher. La liste est au §11.
+- **⚠ Qn** signale un point ambigu, incohérent ou manquant à trancher. La liste est au §11. Cette notation est historique, ce qui explique les carences dans les numéros.
 
 ---
 
@@ -63,7 +63,7 @@ Dans le dépôt Git, le firmware et la librairie ont chacun leur répertoire dis
 4. La timonerie reçoit la trame d'état et y répond ; le dialogue continue indéfiniment.
 5. Côté timonerie : si rien n'est reçu pendant **1 s**, elle réémet sa trame de commande, puis chaque seconde jusqu'à réception d'une trame d'état. Après **3 s** sans réponse, elle se déconnecte et passe en erreur.
 6. Côté passerelle : sans commande reçue pendant **1,5 s**, elle répète la trame d'état vers la timonerie. Si **3 s** après la dernière trame reçue elle n'a toujours rien reçu, elle repasse en mode déconnecté et émet à nouveau vers l'adresse de diffusion toutes les 1,5 s.
-7. Le routeur modem auquel la timonerie sans fil est connecté émet en permanence, toutes les 0.5 s, une trame UDP de 16 octets émise par la passerelle vers l'adresse de diffusion, port 9003. De ce fait l'ESP32 ne reçoit pas ce trafic et la timonerie n'en est pas affectée sauf pour des considérations d'encombrement temporel.
+7. Le routeur modem auquel la timonerie sans fil est connecté émet en permanence, toutes les 0.5 s, une trame UDP de 16 octets produite par la passerelle vers l'adresse de diffusion, port 9003. Comme l'ESP32 filtre les trames notamment par le port de destination, le firmware ne reçoit pas ce trafic et la timonerie n'en est pas affectée sauf pour des considérations d'encombrement temporel.
 
 ---
 
