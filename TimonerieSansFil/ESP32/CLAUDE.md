@@ -11,7 +11,7 @@ Le firmware **SPI-AT** d'Espressif rendait la communication STM32 ↔ ESP32 non 
 
 - `FirmwareESP32/SpecFirmware.md` : cahier des charges du firmware (ce fichier n'en est qu'un résumé) ;
 - `StructureDonnees.md` : contenu des trames de 22 et 44 octets (hors périmètre, pour la compréhension) ;
-- `ParametrageSPI.md` : paramétrage du SPI (parties STM32 et ESP32, comparaison en cours) et du signal « donnée disponible ». La spécification de la librairie STM32 est à écrire.
+- `ParametrageHardware.md` : paramétrage du SPI (parties STM32 et ESP32, comparaison en cours) et du signal « donnée disponible ». La spécification de la librairie STM32 est à écrire.
 
 ## Résumé du protocole
 
