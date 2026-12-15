@@ -5,15 +5,16 @@ Cette info est hors périmètre et ne sert que pour la compréhension.
 
 Voici les définitions en C de ces structures.
 
-```// Mot de commande envoyé par Timonerie sans fil vers PasserelleTimonerie  
-  typedef struct sCommande {  
-    int16_t DirBabord ;         // 0  
+```c
+// Mot de commande envoyé par Timonerie sans fil vers PasserelleTimonerie
+  typedef struct sCommande {
+    int16_t DirBabord ;         // 0
     int16_t DirTribord ;        // 2
     int16_t JoystickBabord ;    // 4
     int16_t JoystickTribord ;   // 6
     uint8_t Groupe ;            // 8 devra être transtypé de teCommandeGroupe
     uint8_t Trompe ;            // 9 booleen
-    uint8_t BoutonVirtuel ;     // 10 devra être tanstypé de teBoutonVirtuel
+    uint8_t BoutonVirtuel ;     // 10 devra être transtypé de teBoutonVirtuel
     uint8_t RAZGyro ;           // 11
     uint8_t MemoriserTrimBabord ; // 12         le trim était écrit directement depuis la timonerie CAN
     int8_t TrimBabord ;         // 13           cette fonction a été ajoutée dans la passerelle 
@@ -70,3 +71,9 @@ typedef union uEtat {
 } tuEtat ;
 ```
 
+Contrôle recommandé à la compilation, pour garantir les tailles échangées :
+
+```c
+static_assert(sizeof(tsCommande) == 22, "tsCommande doit faire 22 octets");
+static_assert(sizeof(tsEtat) == 44, "tsEtat doit faire 44 octets");
+```
