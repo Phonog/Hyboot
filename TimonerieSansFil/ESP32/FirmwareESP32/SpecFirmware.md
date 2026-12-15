@@ -104,7 +104,7 @@ Le cahier d'origine demande une recopie brute des trames UDP et des échanges ca
 - Le STM32 détecte le signal RECU et actionne la boucle de transmission SPI
 - L'ESP32 détecte le cycle de transmission par le signal **Enable**. Ceci déclenche la séquence DMA qui transfère un par un les octets du buffer (8 bits) du SPI vers le tableau de données reçues et du tableau des données envoyées vers le buffer du SPI.
 - La séquence DMA s'arrête quand **Enable** devient inactif.
-- A ce moment, l'ESP32 remet le signal `RECU` à `false` le plus vite possible, pour éviter l'émission par le maître d'une trame de données inutilement ; PA15 repasse à haut.
+- A ce moment, l'ESP32 remet le signal `RECU` à `false` le plus vite possible, pour éviter l'émission par le maître d'une trame de données inutile ; PA15 repasse à haut.
 - À ce moment aussi, le tampon SPI contient la trame de commande. L'ESP32 la dépouille immédiatement, l'émet en UDP vers l'adresse de la passerelle.
 - Si une nouvelle trame SPI contenant le tableau Commande est reçue alors que le wifi n'est pas disponible (transmission précédente non terminée par exemple), il sera transmis en UDP dès que possible, mais en laissant un délai minimal de 100 ms avec le début de l'émission précédente.
 - Si une trame Commande est reçue alors que l'ESP32 est incapable de l'envoyer (par exemple s'il est déconnecté), il lève la condition d'erreur 0x40.
@@ -148,12 +148,11 @@ Longueur totale 64 octets, donc **donnée utile ≤ 61 octets**. Les trames de 4
 
 ### CRC8 (E12)
 
-- Algorithme **CRC-8, polynôme 0x07, valeur initiale 0x00**.
+- Algorithme **CRC-8, polynôme 0x07, valeur initiale 0xFF**.
+- La vérification commence par vérifier que LEN <= 61. Une valeur supérieure peut être due à une erreur de transmission.
 - Calculé sur tous les octets qui le précèdent : LEN, SPEC, données utiles.
-- Toute trame reçue avec un CRC faux est **ignorée**, des deux côtés.
+- Toute trame reçue avec LEN > 61 ou dont le CRC est faux, est **ignorée**, des deux côtés. Du côté maître, la cause probable est que l'ESP32 est inactif ou planté. Cette situation peut être traitée par le STM32 en faisant une réinitialisation hardware du ESP32.
 - Si un ordre de transmission arrive alors qu'aucune trame valide n'est disponible, l'ESP32 émet une **trame vide** (LEN = 0) en respectant la structure, sans donnée.
-
-> ⚠ **Q7** : une trame de 64 octets entièrement à zéro est une trame **valide** (LEN = 0, SPEC = 0, CRC = 0x00). Un ESP32 muet ou en reset qui renvoie des zéros n'est donc pas détecté. Une proposition (compteur de séquence ou CRC initialisé à autre chose que 0) figure dans la revue.
 
 Vecteurs de test (voir l'annexe).
 
@@ -360,13 +359,13 @@ La librairie STM32 fait l'objet d'un document séparé.
 
 ## Annexe : vecteurs de test du CRC8
 
-CRC-8, polynôme 0x07, initialisation 0x00, sans inversion de bits, sans XOR final.
+CRC-8, polynôme 0x07, initialisation 0xFF, sans inversion de bits, sans XOR final.
 
 | Entrée (octets, hexadécimal) | CRC |
 |---|---|
-| ASCII `123456789` (valeur de contrôle classique) | `0xF4` |
-| `00 00` (LEN = 0, SPEC = 0x00) | `0x00` |
-| `00 80` (demande de RSSI) | `0x89` |
-| `00 20` (ordre de connexion) | `0xE0` |
-| `01 80 C4` (réponse RSSI de −60 dBm, `0xC4` en entier signé 8 bits) | `0x8F` |
-| `16 10` suivi des octets `00` à `15` (LEN = 22, SPEC = 0x10, données `00 01 … 15`) | `0xB6` |
+| ASCII `123456789` (valeur de contrôle classique) | `0xFB` |
+| `00 00` (LEN = 0, SPEC = 0x00) | `0xD7` |
+| `00 80` (demande de RSSI) | `0x5E` |
+| `00 20` (ordre de connexion) | `0x37` |
+| `01 80 C4` (réponse RSSI de −60 dBm, `0xC4` en entier signé 8 bits) | `0xA4` |
+| `16 10` suivi des octets `00` à `15` (LEN = 22, SPEC = 0x10, données `00 01 … 15`) | `0x07` |
