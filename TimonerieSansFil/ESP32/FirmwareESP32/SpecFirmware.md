@@ -12,7 +12,7 @@ Projet Hyboot, sous-projet Timonerie sans fil
 **Lecture des marques :**
 
 - `Exx` reprennent la numérotation des exigences de la version d'origine (§5, points 1/ à 13/).
-- **⚠ Qn** signale un point ambigu, incohérent ou manquant à trancher. Le détail et les propositions sont dans la revue (`Revue-Hyboot.md`). La liste est au §11.
+- **⚠ Qn** signale un point ambigu, incohérent ou manquant à trancher. La liste est au §11.
 
 ---
 
