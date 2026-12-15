@@ -7,7 +7,11 @@ Le firmware **SPI-AT** d'Espressif rendait la communication STM32 ↔ ESP32 non 
 1. un **firmware ESP32-C3** dédié (`FirmwareESP32/`) ;
 2. une **librairie C++ côté STM32** (`LibrairieSTM32/`), qui interface l'application avec l'ESP32. Attention : elle s'exécute sur le **STM32**, pas sur l'ESP32.
 
-**Source de vérité : `SpecFirmware.md`** (version d'origine : `SpecFirmwareSpecial.txt`). Ce fichier n'en est qu'un résumé.
+**Source de vérité :**
+
+- `FirmwareESP32/SpecFirmware.md` : cahier des charges du firmware (ce fichier n'en est qu'un résumé) ;
+- `StructureDonnees.md` : contenu des trames de 22 et 44 octets (hors périmètre, pour la compréhension) ;
+- `ParametrageSPI.md` : paramétrage du SPI (parties STM32 et ESP32, comparaison en cours) et du signal « donnée disponible ». La spécification de la librairie STM32 est à écrire.
 
 ## Résumé du protocole
 
@@ -25,16 +29,18 @@ Le firmware **SPI-AT** d'Espressif rendait la communication STM32 ↔ ESP32 non 
 ```
 
 - CRC-8, polynôme 0x07, initialisation 0x00, sur LEN + SPEC + données. Trame au CRC faux ignorée.
-- Pas de donnée : LEN = 0 (paquet vide, pour la cadence). Exception : ESP32 → STM32 avec SPEC = `0x80` et LEN = 1 : la donnée est le RSSI.
+- Pas de donnée : LEN = 0 (paquet vide, pour la cadence). Les données peuvent être une trame reçue par UDP, ou le retour de la valeur du RSSI, ou (à définir ultérieurement) des données internes à fin de diagnostic en cas d'erreur.
 - Signal « donnée disponible » : IO3 de l'ESP32 vers PA15 du STM32 (actif bas, entrée avec pull-up).
 - Si plusieurs trames UDP arrivent avant une lecture SPI, la plus récente écrase les autres (double tampon, sections critiques).
-- Valeurs de SPEC : voir §7 de la spécification.
+- SPEC, STM32 → ESP32 : `0x00` vide, `0x01` SSID, `0x02` mot de passe, `0x03` IP destination, `0x04` port local, `0x05` port distant, `0x06` timeout de réception, `0x10` trame UDP à émettre, `0x20` connexion, `0x21` déconnexion, `0x30` acquittement d'erreur, `0x80` demande de RSSI, `0xA5` réinitialisation.
+- SPEC, ESP32 → STM32 : **état** dans le quartet bas (0 déconnecté, 1 connexion en cours, 2 connecté, 3 déconnexion en cours) + **erreur** dans le quartet haut (persistante jusqu'à acquittement). `0x80` = réponse RSSI (LEN = 1, octet signé en dBm).
+- Détail et cas particuliers : §7 de la spécification.
 
 ## État du travail
 
-- La spécification est **en révision** : elle contient des points ouverts (Q1 à Q15, §10). Les bloquants (Q1 à Q5) doivent être tranchés avant d'écrire du code.
+- La spécification est **en cours de rédaction** : points ouverts listés au §10 (marque ⚠ Qn).
 - `FirmwareESP32/` et `LibrairieSTM32/` ne contiennent pas encore de sources.
-- Cadre de développement ESP32 : Arduino-ESP32 ; règles de codage : **non décidés**.
+- Environnement : Arduino IDE 2 (exigence E15). Règles de codage : **non décidées** (§9 de la spécification).
 
 ## Règles pour Claude
 
