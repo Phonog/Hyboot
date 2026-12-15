@@ -320,7 +320,7 @@ Dans ce paragraphe "connecté" signifie connecté au SSID après vérification d
 | E9 | Chaque tableau comporte deux octets supplémentaires au début (LEN, SPEC) et un octet CRC8 juste après la donnée utile ; le reste est complété par des zéros. Donnée utile ≤ 61 octets. Ordre : LEN, SPEC, donnée, CRC, zéros. |
 | E10 | LEN = 0 : paquet vide, pour envoyer des commandes ou en réception si aucune trame UDP n'a été reçue ; l'octet SPEC reste valide. Exception : LEN = 1 et SPEC = `0x80` côté ESP32 → STM32 : la donnée est le RSSI. |
 | E11 | Les valeurs de SPEC sont celles du §7. |
-| E12 | Gestion du CRC8 selon le §6 : CRC-8, polynôme 0x07, initialisation 0x00 ; trame au CRC faux ignorée ; trame vide si aucune trame valide n'est disponible. |
+| E12 | Gestion du CRC8 selon le §6 : CRC-8, polynôme 0x07, initialisation 0xFF ; trame avec LEN > 61 ou au CRC faux ignorée ; trame vide si aucune trame valide n'est disponible. |
 | E13 | En cas de plantage grave, la réinitialisation matérielle déjà implémentée dans l'Inkplate 6Motion reste disponible. La prise en compte de cette situation est faite au niveau applicatif et ne concerne pas le firmware |
 | E14 | La cadence de transmission UDP doit être supérieure ou égale à 4 aller-retours par seconde, en supposant un temps de traitement nul dans l'applicatif. |
 | E15 | Le développement doit être fait dans l'environnement Arduino IDE2. Le téléchargement est fait par la liaison série, avec interface de type ESP32 Auto Downloader, modèle HW-979 |
@@ -350,7 +350,6 @@ La librairie STM32 fait l'objet d'un document séparé.
 
 | Id | Sujet | Gravité |
 |---|---|---|
-| Q7 | Détection d'un ESP32 muet, règle de réinitialisation matérielle | Important |
 | Q12 | Exigences non fonctionnelles absentes | Important |
 | Q14 | Cause racine du défaut SPI-AT non établie | Important |
 | Q15 | Incohérences de forme et de référence | Mineur |
