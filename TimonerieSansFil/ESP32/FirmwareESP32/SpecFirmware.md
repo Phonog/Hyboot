@@ -288,7 +288,7 @@ Dans ce paragraphe "connecté" signifie connecté au SSID après vérification d
 * Si impossible de reconnecter en 1.5 s, ou si reconnexion possible en 1.5 s mais que la tentative de reconnexion a échoué, une erreur de déconnexion est signalée, et aucune émission de trame ne sera tentée.
 * La cessation du trafic est détecté détectée à ce niveau selon le timeout spécifié par la commande 0x06. Ceci est reporté à l'applicatif par l'erreur 0x50.
 
-### 8.6 Persistence des paramètres
+### 8.6 Persistance des paramètres
 
 * Aucun paramètre ne sera mémorisé pour la session ultérieure
 
