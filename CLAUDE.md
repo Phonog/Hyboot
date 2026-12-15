@@ -30,9 +30,10 @@ La navigation se règle par 4 paramètres : vitesse (+ ou −) et orientation (+
 ```
 README.md                      Présentation publique
 CLAUDE.md                      Ce fichier
-Docs/ArchitectureTechnique.docx    Description complète de l'équipement technique
-Docs/Manuel de Pilotage.docx        Utilisation des postes de pilotage
-Docs/ArchitectureConsoleMobileHyboot.docx Conception de la console sans fil (en cours)
+Docs/                          Les documents Word
+        Docs/ArchitectureTechnique.docx    Description complète de l'équipement technique
+        Docs/Manuel de Pilotage.docx        Utilisation des postes de pilotage
+        Docs/ArchitectureConsoleMobileHyboot.docx Conception de la console sans fil (en cours)
 TimonerieSansFil/              Sous-projet en cours (voir son CLAUDE.md)
 ```
 
