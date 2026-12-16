@@ -172,7 +172,8 @@ Note : une exigence est de réduire le temps de transmission du tableau de comma
 | `0x03` | Paramètre IP destination des trames émises | 4 octets non signés, LSB en premier, LEN = 4 (par défaut : 192.168.17.80) |
 | `0x04` | Paramètre Port local | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 9002) |
 | `0x05` | Paramètre Port distant | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 8001) |
-| `0x06` | Durée timeout de réception en ms | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 5000) |
+| `0x06` | Durée timeout de connexion en ms | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 5000) |
+| `0x07` | Durée timeout de réception en ms | nombre 16 bits non signé LSB en premier, LEN = 2 (par défaut : 5000) |
 | `0x10` | Trame de données UDP à émettre | tableau Commande, LEN = 22 |
 | `0x20` | Ordre de connexion | LEN = 0 |
 | `0x21` | Ordre de déconnexion | LEN = 0 |
@@ -209,7 +210,7 @@ Les erreurs sont mutuellement exclusives, et sont prioritaires sur la réponse �
 | 0x20 | Timeout de connexion |
 | 0x30 | Timeout de déconnexion |
 | 0x40 | Échec d'émission, par exemple si non connecté |
-| 0x50 | Aucune trame UDP reçue depuis X secondes ; X défini par le paramètre 0x06 |
+| 0x50 | Aucune trame UDP reçue depuis X secondes ; X défini par le paramètre 0x07 |
 | … | Autres erreurs à définir |
 
 Note : "connexion" signifie ici connecté en wifi au point d'accès. La connexion logique avec la passerelle est traitée au niveau applicatif ; l'état correspondant est contenu dans la trame d'état.
@@ -286,7 +287,7 @@ Sort sur IO3, niveau bas = true, état après reset : haute impédance, puis pus
 Dans ce paragraphe "connecté" signifie connecté au SSID après vérification du mot de passe, et non connecté logiquement, ce qui est du niveau applicatif.
 
 * Au démarrage, le module scrute les réseaux wifi disponibles et attend un ordre de connexion sur l'un d'eux.
-* Si il reçoit un ordre de connexion et que le SSID demandé a déjà été détecté, il se connecte. En cas d'échec il réitère jusqu'à 2 fois avant de retourner un état d'échec.
+* Si il reçoit un ordre de connexion et que le SSID demandé a déjà été détecté, il se connecte. En cas d'échec il réitère jusqu'à 2 fois avant de retourner un état d'échec. L'échec signifie non-connexion au bout du temps spécifié par le paramètre 0x06.
 * Si il reçoit un ordre de connexion et que le SSID demandé est absent de la liste, il retourne un état d'échec immédiatement.
 
 * une fois connecté, il n'engage aucun échange avec l'hôte de sa propre initiative.
