@@ -195,10 +195,11 @@ L'octet SPEC est la somme des valeurs ci-après :
 Mutuellement exclusifs
 | Code | Signification |
 |---|---|
-| 0 | Déconnecté |
-| 1 | Connexion en cours |
-| 2 | Connecté |
-| 3 | Déconnexion en cours |
+| 0 | Non initialisé |
+| 1 | Non connecté |
+| 2 | Connexion en cours |
+| 3 | Connecté |
+| 4 | Déconnexion en cours |
 
 **Erreurs.** Elles sont **persistantes** : elles doivent être acquittées (`0x30`) pour disparaître. 
 Si une erreur a déclenché dans le firmware la compilation d'une structure de diagnostic, elle est retournée comme donnée au lieu de la trame UDP normale. La longueur est alors celle de la structure.
@@ -286,23 +287,30 @@ Sort sur IO3, niveau bas = true, état après reset : haute impédance, puis pus
 ### 8.4 Démarrage
 Dans ce paragraphe "connecté" signifie connecté au SSID après vérification du mot de passe, et non connecté logiquement, ce qui est du niveau applicatif.
 
-* Au démarrage, le module scrute les réseaux wifi disponibles et attend un ordre de connexion sur l'un d'eux.
-* Si il reçoit un ordre de connexion et que le SSID demandé a déjà été détecté, il se connecte. En cas d'échec il réitère jusqu'à 2 fois avant de retourner un état d'échec. L'échec signifie non-connexion au bout du temps spécifié par le paramètre 0x06.
-* Si il reçoit un ordre de connexion et que le SSID demandé est absent de la liste, il retourne un état d'échec immédiatement.
-
-* une fois connecté, il n'engage aucun échange avec l'hôte de sa propre initiative.
+* Au démarrage, l'état est 0x00 : non initialisé. L'ESP32 initialise son code et ses périphériques.
+* Puis il scanne l'environnement pour connaître la liste des points d'accès. Ce scan prend une durée à définir ultérieurement.
+* Le scan terminé, il passe son état à 0x01 : non connecté, et attend un ordre de connexion sur l'un d'eux.
+* Si il reçoit un ordre de connexion sur un SSID appartenant à la liste, il passe à l'état 0x02 : connexion en cours, et se connecte. En cas d'échec il réitère jusqu'à 2 fois avant de retourner à l'état 0x01 : non connecté + 0x20 : timeout connexion. L'échec signifie non-connexion au bout du temps spécifié par le paramètre 0x06.
+* Si il reçoit un ordre de connexion et que le SSID demandé est absent de la liste, il retourne un état 0x01 : non connecté immédiatement.
+* une fois connecté, il passe son état à 0x03 : connecté, mais n'engage aucun échange avec l'hôte de sa propre initiative.
 
 ### 8.5 En cours de session
 
-* Si une déconnexion a lieu (par exemple si la timonerie est hors de portée du point d'accès), une tentative de reconnexion unique est permise si elle peut être faite en moins de 1.5 s
-* Si impossible de reconnecter en 1.5 s, ou si reconnexion possible en 1.5 s mais que la tentative de reconnexion a échoué, une erreur de déconnexion est signalée, et aucune émission de trame ne sera tentée.
-* La cessation du trafic est détecté détectée à ce niveau selon le timeout spécifié par la commande 0x06. Ceci est reporté à l'applicatif par l'erreur 0x50.
+* Si une déconnexion a lieu (par exemple si la timonerie est hors de portée du point d'accès), une tentative de reconnexion unique est permise si elle peut être faite en moins de 1.5 s. Il repasse à l'état 0x02 : connexion en cours.
+* Si impossible de reconnecter en 1.5 s, ou si reconnexion possible en 1.5 s mais que la tentative de reconnexion a échoué, il passe à l'état 0x01 : non connecté + 0x20 : timeout connexion, et aucune émission de trame ne sera tentée.
+* La cessation du trafic est détecté selon le timeout spécifié par la commande 0x06. Ceci est reporté à l'applicatif par l'erreur 0x50.
 
-### 8.6 Persistance des paramètres
+### 8.6 En fin de session
+
+* Si le maître demande la déconnexion, la procédure est conduite jusqu'à déconnexion, et l'état passe à 0x01 : non connecté, sans erreur. Si cette procédure excédait pour une raison extérieure la durée spécifiée en dur dans le code (à définir), l'erreur 0x30 : durée de déconnexion excessive serait levée, et l'état resterait à 0x03 : connecté.
+
+Note : cette spécification a été définie afin d'envisager tous les cas. Il est probable que l'erreur de non-déconnexion ne puisse pas arriver.
+
+### 8.7 Persistance des paramètres
 
 * Aucun paramètre ne sera mémorisé pour la session ultérieure
 
-### 8.7 Diagnostics
+### 8.8 Diagnostics
 
 * En cas d'erreur, un courte structure de données (à définir) sera retournée avec la trame portant l'indication d'erreur
 
