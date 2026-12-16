@@ -306,11 +306,16 @@ Dans ce paragraphe "connecté" signifie connecté au SSID après vérification d
 
 Note : cette spécification a été définie afin d'envisager tous les cas. Il est probable que l'erreur de non-déconnexion ne puisse pas arriver.
 
-### 8.7 Persistance des paramètres
+### 8.7 Réinitialisation sur commande
+Il y a deux moyens de réinitialiser le module ESP32 : par coupure et rétablissement de l'alimentation par le STM32, ou par commande logicielle.
+
+* Commande logicielle : la commande 0xA5, envoyée par le maître sur une trame à son initiative, produit le redémarrage du firwmare ESP32 sans coupure de courant, ce qui est plus rapide. Lorsque le maître a envoyé la trame 0xA5, il reste en attente en envoyant périodiquement des trames vides. Il doit voir d'abord passer des trames incorrectes, tant que l'ESP32 n'a pas démarré, l'état de l'ESP32 qui passe à 0x00 : non initialisé, puis 0x01 : non connecté. L'ESP32 est alors prêt à commencer une session.
+
+### 8.8 Persistance des paramètres
 
 * Aucun paramètre ne sera mémorisé pour la session ultérieure
 
-### 8.8 Diagnostics
+### 8.9 Diagnostics
 
 * En cas d'erreur, un courte structure de données (à définir) sera retournée avec la trame portant l'indication d'erreur
 
